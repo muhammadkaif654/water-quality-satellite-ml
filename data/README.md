@@ -52,9 +52,9 @@ All settings (state, dates, depth limit, matching window, cloud limit, plausible
 
 ```
 data/
-├── raw/wqp/          stations.csv, results.csv            (not committed)
-├── interim/          insitu_samples.csv, cleaning_log.csv (not committed)
-└── processed/        matchups.csv                          (not committed)
+├── raw/wqp/          stations.csv, results.csv            (not committed, ~60 MB)
+├── interim/          insitu_samples.csv, cleaning_log.csv (committed)
+└── processed/        matchups.csv                          (committed: the final dataset)
 ```
 
-Raw and processed data are not committed to Git. Re-create them with the three commands above.
+`matchups.csv` has 1,867 samples from 265 sites (2017-01-30 to 2025-12-10); 1,527 have all four targets. The raw download is not committed. Re-create it, and everything else, with the three commands above. Step 3 takes about 2 hours.

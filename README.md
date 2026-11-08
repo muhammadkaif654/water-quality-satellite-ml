@@ -38,7 +38,7 @@ We therefore use a **documented public alternative** that keeps the paper's four
 - **Satellite data:** Sentinel-2 L2A surface reflectance from [Earth Search](https://earth-search.aws.element84.com/v1) (AWS open data, no account needed), matched to each sample within ±3 days, using only clear-water pixels.
 - **LISS-IV:** not obtainable, so it is approximated by the LISS-IV band set (green, red, NIR = Sentinel-2 B3, B4, B8).
 
-Sources, cleaning rules, matching rules and differences from the paper are documented in [`data/README.md`](data/README.md). Raw and processed data are **not committed** to this repository (see `.gitignore`); the pipeline below recreates them.
+Sources, cleaning rules, matching rules and differences from the paper are documented in [`data/README.md`](data/README.md). The final dataset is included: [`data/processed/matchups.csv`](data/processed/matchups.csv) (1,867 samples from 265 sites, with in-situ values and Sentinel-2 band reflectance) and the cleaned in-situ table [`data/interim/insitu_samples.csv`](data/interim/insitu_samples.csv). The large raw download (~60 MB) is **not committed**; the pipeline below recreates everything.
 
 ## Repository structure (planned)
 

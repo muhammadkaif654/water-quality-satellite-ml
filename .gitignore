@@ -219,11 +219,14 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# ---- Project data (never commit raw/large data) ----
+# ---- Project data (raw download not committed; small final tables are) ----
 data/raw/*
 data/interim/*
 data/processed/*
 !data/**/.gitkeep
 !data/README.md
+!data/interim/insitu_samples.csv
+!data/interim/cleaning_log.csv
+!data/processed/matchups.csv
 results/models/*.pkl
 results/models/*.joblib

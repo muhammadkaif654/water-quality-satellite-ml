@@ -1,0 +1,10 @@
+step,records_remaining
+raw results,151570
+target characteristics,151570
+"water, non-QC activities",149295
+numeric values (1837 non-detects set to 0.5 x detection limit),149283
+expected units,149017
+near-surface (<= 1.0 m),30773
+plausible values,30620
+after excluded water bodies / missing coordinates,30065
+site-date samples (final rows),2582
