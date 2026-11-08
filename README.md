@@ -32,9 +32,13 @@ In short, the paper:
 
 The paper's full in-situ field data is not public (the authors share it on request). Their Zenodo record ([10.5281/zenodo.13972855](https://doi.org/10.5281/zenodo.13972855)) has only a 15-row table of target values, with no coordinates, dates or band values, plus code templates.
 
-We will therefore use a **documented public alternative**: in-situ water quality records with known location and date, matched to Sentinel-2 surface reflectance. The final dataset choice, sources, matching rules and preparation steps will be documented in [`data/README.md`](data/README.md).
+We therefore use a **documented public alternative** that keeps the paper's four targets and its Sentinel-2 sensor:
 
-Raw and processed data are **not committed** to this repository (see `.gitignore`).
+- **In-situ data:** [US Water Quality Portal](https://www.waterqualitydata.us/), lakes and reservoirs in Utah, 2017–2025. After cleaning there are 2,582 near-surface site-date samples from 329 sites (Great Salt Lake excluded as hypersaline).
+- **Satellite data:** Sentinel-2 L2A surface reflectance from [Earth Search](https://earth-search.aws.element84.com/v1) (AWS open data, no account needed), matched to each sample within ±3 days, using only clear-water pixels.
+- **LISS-IV:** not obtainable, so it is approximated by the LISS-IV band set (green, red, NIR = Sentinel-2 B3, B4, B8).
+
+Sources, cleaning rules, matching rules and differences from the paper are documented in [`data/README.md`](data/README.md). Raw and processed data are **not committed** to this repository (see `.gitignore`); the pipeline below recreates them.
 
 ## Repository structure (planned)
 
@@ -57,9 +61,23 @@ water-quality-satellite-ml/
 
 ## Setup
 
-> Installation and run commands will be added here once the Phase 1 pipeline is in place.
+Requires Python 3.10+ and an internet connection (no accounts or API keys needed).
 
-Planned requirements: Python 3.10+, scikit-learn, pandas, NumPy, matplotlib, and Google Earth Engine for satellite data extraction.
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+### Build the dataset
+
+```bash
+python -m src.data.wqp_download   # 1. download in-situ data from the Water Quality Portal
+python -m src.data.wqp_clean      # 2. clean into near-surface samples
+python -m src.data.s2_match       # 3. match samples to Sentinel-2 reflectance (slow; resumable)
+```
+
+> Model training and evaluation commands will be added as the Phase 1 pipeline is completed.
 
 ## Reproducibility
 

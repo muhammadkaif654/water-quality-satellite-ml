@@ -1,0 +1,75 @@
+# Central configuration for the whole project.
+# Every script reads its settings from here so runs are reproducible.
+
+seed: 42
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  results: results
+
+# ---------------------------------------------------------------------------
+# In-situ data: US Water Quality Portal (https://www.waterqualitydata.us/)
+# ---------------------------------------------------------------------------
+wqp:
+  base_url: https://www.waterqualitydata.us/data
+  statecode: "US:49"                         # Utah
+  site_type: "Lake, Reservoir, Impoundment"
+  start_date: "2017-01-01"                   # Sentinel-2 L2A coverage is dependable from 2017
+  end_date: "2025-12-31"
+  characteristics:                           # WQP name -> short target name
+    "pH": pH
+    "Dissolved oxygen (DO)": DO
+    "Total suspended solids": TSS
+    "Total dissolved solids": TDS
+  max_depth_m: 1.0                           # keep near-surface samples only (satellites see the surface layer)
+  nondetect_fraction: 0.5                    # "not detected" results are set to 0.5 x detection limit (flagged *_censored)
+  exclude_name_patterns:                     # water bodies to drop entirely
+    - "GREAT SALT LAKE"                      # hypersaline, TDS far outside normal lakes
+    - "GSL "
+    - "BEAR R BAY"                           # Great Salt Lake bays
+    - "BEAR RIVER BAY"
+    - "FARMINGTON BAY"
+    - "GILBERT BAY"
+    - "GUNNISON BAY"
+  plausible_ranges:                          # values outside these are treated as errors
+    pH: [4.0, 11.0]
+    DO: [0.0, 20.0]        # mg/L
+    TSS: [0.0, 1000.0]     # mg/L
+    TDS: [0.0, 10000.0]    # mg/L
+
+# ---------------------------------------------------------------------------
+# Satellite data: Sentinel-2 L2A from Earth Search (AWS open data, no login)
+# ---------------------------------------------------------------------------
+sentinel2:
+  stac_url: https://earth-search.aws.element84.com/v1
+  collection: sentinel-2-l2a
+  max_days_offset: 3          # sample and image must be within +-3 days
+  max_scene_cloud: 60         # skip scenes that are mostly cloud
+  window: 3                   # 3x3 pixel window around each sample point
+  min_water_pixels: 6         # at least 6 of 9 pixels must be classified water (SCL = 6)
+  # Earth Search asset name -> Sentinel-2 band name
+  bands:
+    coastal: B1
+    blue: B2
+    green: B3
+    red: B4
+    rededge1: B5
+    rededge2: B6
+    rededge3: B7
+    nir: B8
+    nir08: B8A
+    swir16: B11
+    swir22: B12
+
+# ---------------------------------------------------------------------------
+# Phase 1 modelling (paper set-up)
+# ---------------------------------------------------------------------------
+phase1:
+  targets: [pH, DO, TSS, TDS]
+  feature_sets:
+    sentinel2_4band: [B2, B3, B4, B8]     # bands used in the paper for Sentinel-2
+    lissiv_like_3band: [B3, B4, B8]       # green, red, NIR = the LISS-IV band set
+  test_size: 0.4                          # paper uses a 60:40 split
+  cv_folds: 5

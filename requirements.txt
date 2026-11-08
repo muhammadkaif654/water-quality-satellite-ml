@@ -1,0 +1,12 @@
+# Core
+numpy>=2.0
+pandas>=2.2
+scikit-learn>=1.5
+pyyaml>=6.0
+matplotlib>=3.9
+requests>=2.32
+
+# Satellite data (Sentinel-2 L2A from Earth Search / AWS open data)
+pystac-client>=0.8
+rasterio>=1.4
+pyproj>=3.6
