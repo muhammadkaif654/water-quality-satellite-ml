@@ -81,7 +81,10 @@ pip install -r requirements.txt
 ```bash
 python -m src.explore      # 1. data loading, preprocessing checks and exploration (paper Figs 2-3, VIF)
 python -m src.train_base   # 2. train SVR, GPR and RF; test metrics next to the paper's Table 1
+python -m src.train_ensemble  # 3. 5-fold CV weights, weighted ensemble, LightGBM, XGBoost, TabNet (full Table 1)
 ```
+
+Step 3 (`src/ensemble.py`, `src/train_ensemble.py`) needs step 2's saved predictions. The paper does not say how its 5 CV folds are formed; we split the training days into 5 contiguous blocks, so neighbouring days never leak between folds (`ensemble.cv_split` in the config). The script also reruns CV with shuffled folds and saves both (`results/tables/cv_split_comparison.csv`). LightGBM, XGBoost and TabNet use library defaults because the paper gives no settings. TabNet runs on the CPU (PyTorch) and uses the last 20 % of training days for early stopping.
 
 Step 2 (`src/models.py`, `src/train_base.py`) uses the paper's settings from `configs/config.yaml`. The paper's GPR uses MATLAB's Subset of Regressors approximation with 500 active points; scikit-learn has no such option, so `SRGaussianProcess` implements it. Predictions for every sample are saved in `results/predictions/` for the ensemble and evaluation steps.
 

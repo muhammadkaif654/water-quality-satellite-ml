@@ -1,0 +1,4 @@
+,cv_mae_contiguous_days,weight_contiguous_days,cv_mae_shuffled,weight_shuffled,paper_cv_mae,paper_weight
+SVR,0.006436,0.347661,0.005823,0.337396,0.005600,0.332600
+GPR,0.006748,0.331598,0.006355,0.309158,0.005800,0.324700
+RF,0.006977,0.320741,0.005559,0.353446,0.005500,0.342700

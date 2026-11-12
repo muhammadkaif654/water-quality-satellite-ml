@@ -73,6 +73,54 @@ class SRGaussianProcess(RegressorMixin, BaseEstimator):
         return self.signal_kernel_(np.asarray(X, float), self.active_set_) @ self.weights_
 
 
+class TabNetModel(RegressorMixin, BaseEstimator):
+    """scikit-learn style wrapper around pytorch-tabnet's TabNetRegressor.
+
+    TabNet needs a validation set for early stopping. The last `valid_fraction`
+    of the training rows is held out for this. Rows are ordered by day, so this
+    is the most recent block of training days; the test set is never used.
+    """
+
+    def __init__(self, n_d=8, n_a=8, n_steps=3, max_epochs=200, patience=20,
+                 batch_size=1024, virtual_batch_size=128, valid_fraction=0.2, random_state=0):
+        self.n_d, self.n_a, self.n_steps = n_d, n_a, n_steps
+        self.max_epochs, self.patience = max_epochs, patience
+        self.batch_size, self.virtual_batch_size = batch_size, virtual_batch_size
+        self.valid_fraction, self.random_state = valid_fraction, random_state
+
+    def fit(self, X, y):
+        from pytorch_tabnet.tab_model import TabNetRegressor
+
+        X, y = np.asarray(X, np.float32), np.asarray(y, np.float32).reshape(-1, 1)
+        cut = int(len(X) * (1 - self.valid_fraction))
+        self.model_ = TabNetRegressor(n_d=self.n_d, n_a=self.n_a, n_steps=self.n_steps,
+                                      seed=self.random_state, verbose=0, device_name="cpu")
+        self.model_.fit(X[:cut], y[:cut], eval_set=[(X[cut:], y[cut:])], eval_metric=["mae"],
+                        max_epochs=self.max_epochs, patience=self.patience,
+                        batch_size=self.batch_size, virtual_batch_size=self.virtual_batch_size)
+        self.best_epoch_ = int(self.model_.best_epoch)
+        return self
+
+    def predict(self, X):
+        return self.model_.predict(np.asarray(X, np.float32)).ravel()
+
+
+def build_comparison_models(cfg: dict) -> dict[str, BaseEstimator]:
+    """LightGBM, XGBoost and TabNet, compared against the ensemble in the paper's Table 1.
+
+    The paper gives no hyperparameters for these, so library defaults are used.
+    """
+    from lightgbm import LGBMRegressor
+    from xgboost import XGBRegressor
+
+    c, seed = cfg["comparison_models"], cfg["seed"]
+    return {
+        "LightGBM": LGBMRegressor(**c["lightgbm"], random_state=seed, n_jobs=-1, verbose=-1),
+        "XGBoost": XGBRegressor(**c["xgboost"], random_state=seed, n_jobs=-1),
+        "TabNet": TabNetModel(**c["tabnet"], random_state=seed),
+    }
+
+
 def build_models(cfg: dict, n_features: int) -> dict[str, BaseEstimator]:
     """Create SVR, GPR and RF with the paper's settings (configs/config.yaml)."""
     m, seed = cfg["models"], cfg["seed"]

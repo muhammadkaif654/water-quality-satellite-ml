@@ -1,0 +1,32 @@
+Phase 1 step 3: weighted ensemble
+
+Cross-validation MAE per fold (pH scale):
+          fold_1  fold_2  fold_3  fold_4  fold_5    mean     std  paper_mean
+SVR       0.0067  0.0059  0.0063  0.0062  0.0070  0.0064  0.0004      0.0056
+GPR       0.0069  0.0065  0.0064  0.0069  0.0070  0.0067  0.0003      0.0058
+RF        0.0070  0.0064  0.0066  0.0067  0.0081  0.0070  0.0007      0.0055
+Ensemble  0.0065  0.0060  0.0061  0.0063  0.0069  0.0064  0.0004      0.0053
+
+Ensemble weights (ours vs paper):
+     cv_mae_mean  weight  paper_weight
+SVR      0.00644   34.77         33.26
+GPR      0.00675   33.16         32.47
+RF       0.00698   32.07         34.27
+
+Fold scheme sensitivity (CV MAE and weights under both schemes):
+     cv_mae_contiguous_days  weight_contiguous_days  cv_mae_shuffled  weight_shuffled  paper_cv_mae  paper_weight
+SVR                  0.0064                  0.3477           0.0058           0.3374        0.0056        0.3326
+GPR                  0.0067                  0.3316           0.0064           0.3092        0.0058        0.3247
+RF                   0.0070                  0.3207           0.0056           0.3534        0.0055        0.3427
+
+Test set (ours | paper):
+  SVR       MAE 0.0061 RMSE 0.0111 R2 0.8590 MAPE 0.9090 | 0.0068 0.0124 0.8238 1.0100
+  GPR       MAE 0.0063 RMSE 0.0109 R2 0.8636 MAPE 0.9334 | 0.0066 0.0117 0.8419 0.9700
+  RF        MAE 0.0066 RMSE 0.0116 R2 0.8455 MAPE 0.9802 | 0.0066 0.0115 0.8473 0.9800
+  Ensemble  MAE 0.0060 RMSE 0.0108 R2 0.8658 MAPE 0.8886 | 0.0062 0.0113 0.8533 0.9300
+  LightGBM  MAE 0.0063 RMSE 0.0110 R2 0.8595 MAPE 0.9402 | 0.0063 0.0111 0.8581 0.9400
+  XGBoost   MAE 0.0065 RMSE 0.0114 R2 0.8502 MAPE 0.9697 | 0.0064 0.0113 0.8547 0.9500
+  TabNet    MAE 0.0065 RMSE 0.0115 R2 0.8463 MAPE 0.9729 | 0.0109 0.0166 0.6829 1.6300
+
+Ensemble on the training set: MAE 0.0052, R2 0.8999 (paper: MAE 0.0044, R2 0.9229)
+Comparison model fit times (s): LightGBM 0.21, XGBoost 0.25, TabNet 71.54

@@ -38,9 +38,24 @@ models:
 
 ensemble:         # Section 2.3: weights = inverse 5-fold CV MAE, normalised to sum to 1 (Eq. 6)
   cv_folds: 5
+  # The paper does not say how folds are formed. Days are split into 5 contiguous
+  # blocks so that one day (all 37 stations) never sits in two folds and
+  # neighbouring days do not leak between training and validation.
+  cv_split: contiguous_days   # or: shuffled (random station-day rows)
   weighting: inverse_mae
 
-comparison_models: [lightgbm, xgboost]   # paper also reports TabNet (optional)
+comparison_models:  # the paper gives no hyperparameters, so library defaults are used
+  lightgbm: {n_estimators: 100, learning_rate: 0.1, num_leaves: 31}
+  xgboost: {n_estimators: 100, learning_rate: 0.3, max_depth: 6}
+  tabnet:   # pytorch-tabnet defaults; early stopping on the last 20 % of training days (CPU)
+    n_d: 8
+    n_a: 8
+    n_steps: 3
+    max_epochs: 200
+    patience: 20
+    batch_size: 1024
+    virtual_batch_size: 128
+    valid_fraction: 0.2
 
 evaluation:       # Section 2.4
   metrics: [MAE, RMSE, R2, MAPE]
