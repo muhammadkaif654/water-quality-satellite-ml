@@ -1,8 +1,8 @@
-# Water Quality Prediction from Multispectral Satellite Imagery
+# Ensemble Machine Learning for Water Quality (pH) Prediction
 
 Machine Learning semester project, BS Artificial Intelligence, FAST-NUCES Islamabad.
 
-We predict four water quality parameters, **pH, Dissolved Oxygen (DO), Total Suspended Solids (TSS) and Total Dissolved Solids (TDS)**, from multispectral satellite band reflectance using **Support Vector Regression (SVR), Random Forest (RF) and Multiple Linear Regression (MLR)**. The project reproduces a published study (Phase 1) and then extends it with a research contribution written up as an IEEE-style conference paper (Phase 2).
+We predict the **daily pH of river water** at 37 monitoring stations in Georgia, USA, from 11 other water quality measurements (dissolved oxygen, specific conductance, temperature and pH range). Following our base paper, we train **Support Vector Regression (SVR), Gaussian Process Regression (GPR) and Random Forest (RF)** and combine them in a **weighted ensemble**. Phase 1 reproduces the paper; Phase 2 extends it with our own contribution, written up as an IEEE-style conference paper.
 
 ## Team
 
@@ -13,60 +13,77 @@ We predict four water quality parameters, **pH, Dissolved Oxygen (DO), Total Sus
 
 ## Base paper
 
-V. Anand, B. Oinam and S. Wieprecht, "Machine learning approach for water quality predictions based on multispectral satellite imageries," *Ecological Informatics*, vol. 84, art. 102868, 2024. DOI: [10.1016/j.ecoinf.2024.102868](https://doi.org/10.1016/j.ecoinf.2024.102868)
+W. Chen, Y. Shao, Z. Xu, B. Zhou, S. Cui, Z. Dai, S. Yin, Y. Gao and L. Liu, "Ensemble Machine Learning for Operational Water Quality Monitoring Using Weighted Model Fusion for pH Forecasting," *Sustainability*, vol. 18, no. 3, art. 1200, 2026. DOI: [10.3390/su18031200](https://doi.org/10.3390/su18031200) (open access, CC BY). A copy is in [`docs/references/`](docs/references/).
 
 In short, the paper:
-- uses Sentinel-2 (bands B2, B3, B4, B8) and ResourceSat-2 LISS-IV (bands B2, B3, B4) imagery over Loktak Lake, India, with 38 in-situ sampling sites from 2022–2023;
-- applies ATCOR atmospheric correction, an NDWI open-water mask and MinMax scaling, with a 60:40 train/test split and grid search plus k-fold CV;
-- trains MLR, SVR and RF for each parameter and sensor, and evaluates them with R², MAE, MAPE and RMSE;
-- reports that SVR performs best, then RF, then MLR.
+- uses a public USGS dataset of **37 stations × 705 days** (2016–2018) with **11 input features** and pH as the target;
+- keeps a time-based split of **423 training days and 282 test days** (15,651 / 10,434 samples) and z-score standardises with training statistics only;
+- trains **SVR** (RBF, C = 1, ε = 0.1), **GPR** (squared exponential kernel) and **RF** (100 trees, min leaf 5);
+- combines them with **inverse-MAE weights from 5-fold cross-validation** (RF 34.27 %, SVR 33.26 %, GPR 32.47 %);
+- evaluates with **MAE, RMSE, R² and MAPE**, plus 5-fold CV, block-bootstrap confidence intervals, Wilcoxon tests, feature importance, per-station errors and an ablation study;
+- compares against LightGBM, XGBoost and TabNet.
+
+### Results reported in the paper (test set, Table 1)
+
+| Model | MAE | RMSE | R² | MAPE (%) |
+|---|---|---|---|---|
+| SVR | 0.0068 | 0.0124 | 0.8238 | 1.01 |
+| GPR | 0.0066 | 0.0117 | 0.8419 | 0.97 |
+| RF | 0.0066 | 0.0115 | 0.8473 | 0.98 |
+| **Ensemble** | **0.0062** | 0.0113 | 0.8533 | **0.93** |
+| LightGBM | 0.0063 | 0.0111 | 0.8581 | 0.94 |
+| XGBoost | 0.0064 | 0.0113 | 0.8547 | 0.95 |
+| TabNet | 0.0109 | 0.0166 | 0.6829 | 1.63 |
+
+These are the numbers our Phase 1 results will be compared against. Errors are on the dataset's normalised 0–1 pH scale.
+
+## Dataset
+
+[Water Quality Prediction](https://archive.ics.uci.edu/dataset/733/water+quality+prediction-1) (UCI Machine Learning Repository, CC BY 4.0), derived from USGS monitoring data by Zhao et al. (2019). It is the **same dataset the paper uses**, so our results can be compared directly with theirs.
+
+The file is small (~1 MB) and committed at [`data/raw/water_dataset.mat`](data/raw/water_dataset.mat). Its structure, the 11 features and points to watch are described in [`data/README.md`](data/README.md).
 
 ## Project phases
 
 | Phase | Goal | Deliverable | Status |
 |---|---|---|---|
-| **Phase 1** | Implement the base paper's methodology and report our own results honestly against the paper's | Report + code | In progress |
+| **Phase 1** | Implement the paper's method on the same dataset and compare our results with Table 1 | Report + code | In progress |
 | **Phase 2** | Identify a limitation of the paper, implement and evaluate an extension | IEEE conference paper (≥ 6 pages) + code | Planned |
 
-## Data
-
-The paper's full in-situ field data is not public (the authors share it on request). Their Zenodo record ([10.5281/zenodo.13972855](https://doi.org/10.5281/zenodo.13972855)) has only a 15-row table of target values, with no coordinates, dates or band values, plus code templates.
-
-We will therefore use a **documented public alternative**: in-situ water quality records with known location and date, matched to Sentinel-2 surface reflectance. The final dataset choice, sources, matching rules and preparation steps will be documented in [`data/README.md`](data/README.md).
-
-Raw and processed data are **not committed** to this repository (see `.gitignore`).
-
-## Repository structure (planned)
+## Repository structure
 
 ```
 water-quality-satellite-ml/
 ├── README.md
 ├── requirements.txt          # Python dependencies
-├── configs/                  # seeds, paths, hyperparameters, split ratios
+├── configs/config.yaml       # seed, split, model hyperparameters, evaluation settings (from the paper)
 ├── data/
-│   ├── raw/                  # original data (not committed)
-│   ├── processed/            # cleaned/merged data (not committed)
-│   └── README.md             # data sources and preparation steps
-├── notebooks/                # exploration and experiment notebooks
-├── src/                      # preprocessing, features, models, training, evaluation, plots
-├── phase1/                   # base-paper reproduction entry point
-├── phase2/                   # research contribution entry point
-├── results/                  # figures, metric tables, small saved models
-└── docs/                     # Phase 1 report, workflow diagram, paper source
+│   ├── raw/water_dataset.mat # the dataset (committed)
+│   └── README.md             # dataset description
+├── src/                      # data loading, models, ensemble, evaluation, plots
+├── notebooks/                # exploration
+├── results/                  # figures, metric tables, saved models
+└── docs/references/          # base paper PDF
 ```
 
 ## Setup
 
-> Installation and run commands will be added here once the Phase 1 pipeline is in place.
+Requires Python 3.10+.
 
-Planned requirements: Python 3.10+, scikit-learn, pandas, NumPy, matplotlib, and Google Earth Engine for satellite data extraction.
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+> Training and evaluation commands will be added as the Phase 1 pipeline is built.
 
 ## Reproducibility
 
-All experiments will use fixed random seeds and configuration files stored in `configs/`, so every table and figure in the report and paper can be regenerated from this repository.
+All experiments use a fixed random seed and the settings in [`configs/config.yaml`](configs/config.yaml), so every table and figure can be regenerated from this repository.
 
 ## References
 
-- Anand, V., Oinam, B., Wieprecht, S. (2024). Machine learning approach for water quality predictions based on multispectral satellite imageries. *Ecological Informatics*, 84, 102868.
-- Copernicus Sentinel-2 data, European Space Agency.
+- Chen, W. et al. (2026). Ensemble Machine Learning for Operational Water Quality Monitoring Using Weighted Model Fusion for pH Forecasting. *Sustainability*, 18(3), 1200.
+- Zhao, L., Gkountouna, O., Pfoser, D. (2019). Spatial Auto-regressive Dependency Interpretable Learning Based on Spatial Topological Constraints. *ACM Trans. Spatial Algorithms Syst.*, 5(3), 19.
 - Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. *JMLR*, 12, 2825–2830.

@@ -1,0 +1,54 @@
+# Phase 1 settings, taken from Chen et al. (2026), Sustainability 18(3):1200, Section 2.
+# Change values here, not in code, so every result can be regenerated.
+
+seed: 42
+
+paths:
+  dataset: data/raw/water_dataset.mat
+  figures: results/figures
+  tables: results/tables
+  models: results/models
+
+data:
+  # The dataset already provides the paper's temporal split:
+  # 423 training days (from 2016-01-28) and 282 test days (until 2018-01-01), 37 stations.
+  # -> 15,651 training samples and 10,434 test samples (37 x days).
+  n_stations: 37
+  n_features: 11
+  train_days: 423
+  test_days: 282
+  standardize_features: true   # z-score, fitted on the training set only (Eq. 1)
+  standardize_target: true     # pH is also z-scored for training; metrics are reported on the dataset's pH scale
+
+models:
+  svr:            # Section 2.2
+    kernel: rbf
+    C: 1.0
+    epsilon: 0.1
+    gamma: auto   # 1 / n_features, as in the paper
+  gpr:            # squared exponential (RBF) kernel; paper uses a 500-point active set when n > 2000
+    kernel: squared_exponential
+    active_set_size: 500
+  rf:
+    n_estimators: 100
+    min_samples_leaf: 5
+    max_features: sqrt   # ceil(sqrt(11)) = 4 features per split
+    oob_score: true
+
+ensemble:         # Section 2.3: weights = inverse 5-fold CV MAE, normalised to sum to 1 (Eq. 6)
+  cv_folds: 5
+  weighting: inverse_mae
+
+comparison_models: [lightgbm, xgboost]   # paper also reports TabNet (optional)
+
+evaluation:       # Section 2.4
+  metrics: [MAE, RMSE, R2, MAPE]
+  cv_folds: 5
+  bootstrap:
+    iterations: 1000
+    method: circular_block
+    block_size: 5
+    ci: 95
+  significance:
+    test: wilcoxon_signed_rank
+    correction: bonferroni   # alpha = 0.05 / 6 pairwise comparisons

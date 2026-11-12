@@ -218,3 +218,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Project data ----
+# The dataset itself (data/raw/water_dataset.mat, ~1 MB, CC BY 4.0) IS committed.
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+results/models/*.pkl
+results/models/*.joblib
+
+# Leftovers from the earlier satellite-based dataset (local only, not part of this project)
+data/raw/wqp/
+data/external/
+data/interim/s2_match_cache.jsonl

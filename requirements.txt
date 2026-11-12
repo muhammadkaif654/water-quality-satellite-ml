@@ -1,0 +1,17 @@
+# Core
+numpy>=1.26
+scipy>=1.11          # loads the .mat dataset; Wilcoxon test
+pandas>=2.1
+scikit-learn>=1.4    # SVR, Gaussian Process Regression, Random Forest, CV
+pyyaml>=6.0
+
+# Comparison models reported in the paper
+lightgbm>=4.3
+xgboost>=2.0
+
+# Plots
+matplotlib>=3.8
+seaborn>=0.13
+
+# Notebooks (optional)
+jupyter>=1.0
