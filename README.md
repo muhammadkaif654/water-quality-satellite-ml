@@ -80,7 +80,10 @@ pip install -r requirements.txt
 
 ```bash
 python -m src.explore      # 1. data loading, preprocessing checks and exploration (paper Figs 2-3, VIF)
+python -m src.train_base   # 2. train SVR, GPR and RF; test metrics next to the paper's Table 1
 ```
+
+Step 2 (`src/models.py`, `src/train_base.py`) uses the paper's settings from `configs/config.yaml`. The paper's GPR uses MATLAB's Subset of Regressors approximation with 500 active points; scikit-learn has no such option, so `SRGaussianProcess` implements it. Predictions for every sample are saved in `results/predictions/` for the ensemble and evaluation steps.
 
 `src/data.py` loads the dataset with the paper's time-based split and provides the training-set z-score scaler used by every model. Step 1 writes `results/figures/fig2_data_overview.png`, `results/figures/fig3_preprocessing.png` and several tables in `results/tables/`. The most useful are `explore_vs_paper.csv` (our numbers next to the paper's) and `feature_label_check.csv`.
 

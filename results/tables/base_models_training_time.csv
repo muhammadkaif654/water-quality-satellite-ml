@@ -1,0 +1,4 @@
+model,fit_seconds,paper_seconds
+SVR,5.73,3.63
+GPR,3.25,21.85
+RF,0.52,5.74

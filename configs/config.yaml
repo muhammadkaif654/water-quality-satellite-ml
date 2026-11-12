@@ -28,11 +28,12 @@ models:
     gamma: auto   # 1 / n_features, as in the paper
   gpr:            # squared exponential (RBF) kernel; paper uses a 500-point active set when n > 2000
     kernel: squared_exponential
-    active_set_size: 500
+    active_set_size: 500        # Subset of Regressors approximation (see src/models.py)
+    n_restarts_optimizer: 2     # restarts when estimating kernel hyperparameters
   rf:
     n_estimators: 100
     min_samples_leaf: 5
-    max_features: sqrt   # ceil(sqrt(11)) = 4 features per split
+    max_features: ceil_sqrt   # ceil(sqrt(11)) = 4 features per split (sklearn's "sqrt" would give 3)
     oob_score: true
 
 ensemble:         # Section 2.3: weights = inverse 5-fold CV MAE, normalised to sum to 1 (Eq. 6)
