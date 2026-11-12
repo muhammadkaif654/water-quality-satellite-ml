@@ -1,0 +1,45 @@
+Phase 1 step 1: data exploration
+Rows: train 15,651, test 10,434; missing values: 0
+Train dates 2016-01-28 to 2017-03-25; test 2017-03-26 to 2018-01-01
+
+Comparison with the paper:
+                   paper       ours
+train_samples 15651.0000 15651.0000
+test_samples  10434.0000 10434.0000
+pH_min            0.5740     0.5741
+pH_max            0.9630     0.9630
+pH_mean           0.6640     0.6644
+pH_std            0.0290     0.0293
+ks_p              1.0000     0.0000
+pc1              54.1000    54.0987
+pc2              26.0000    25.9594
+corr_DO_max       0.8772     0.8772
+corr_pH_max       0.7215     0.7215
+
+VIF (training set, standardised):
+  feature    VIF
+temp_mean 1584.4
+ temp_min  519.4
+ temp_max  376.6
+ cond_min  205.5
+  DO_mean  132.0
+ cond_max   64.6
+   pH_min   60.2
+   DO_min   52.5
+cond_mean   32.5
+   DO_max    5.9
+   pH_max    5.4
+
+Feature label check:
+           median  corr_with_pH_target  corr_with_summer  corr_with_temp_mean  mean_corr_with_cond_max_min
+cond_max    0.003                0.299             0.056                0.248                        0.978
+pH_max      0.897                0.722            -0.112               -0.111                        0.178
+pH_min      0.002                0.267             0.036                0.161                        0.901
+cond_min    0.002                0.298             0.048                0.210                        0.978
+cond_mean   0.566                0.170            -0.680               -0.815                       -0.381
+DO_max      0.854                0.877            -0.086               -0.050                        0.282
+DO_mean     0.606                0.044            -0.705               -0.855                       -0.438
+DO_min      0.591               -0.027            -0.667               -0.827                       -0.481
+temp_mean   0.531                0.018             0.908                1.000                        0.229
+temp_min    0.510                0.005             0.894                0.996                        0.249
+temp_max    0.532                0.034             0.916                0.995                        0.207

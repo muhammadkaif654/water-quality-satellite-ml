@@ -1,0 +1,12 @@
+,label_in_file,median,corr_with_pH_target,corr_with_summer,corr_with_temp_mean,mean_corr_with_cond_max_min
+cond_max,"Specific conductance, water, unfiltered, microsiemens per centimeter at 25 degrees Celsius (Maximum)",0.003,0.299,0.056,0.248,0.978
+pH_max,"pH, water, unfiltered, field, standard units (Maximum)",0.897,0.722,-0.112,-0.111,0.178
+pH_min,"pH, water, unfiltered, field, standard units (Minimum)",0.002,0.267,0.036,0.161,0.901
+cond_min,"Specific conductance, water, unfiltered, microsiemens per centimeter at 25 degrees Celsius (Minimum)",0.002,0.298,0.048,0.21,0.978
+cond_mean,"Specific conductance, water, unfiltered, microsiemens per centimeter at 25 degrees Celsius (Mean)",0.566,0.17,-0.68,-0.815,-0.381
+DO_max,"Dissolved oxygen, water, unfiltered, milligrams per liter (Maximum)",0.854,0.877,-0.086,-0.05,0.282
+DO_mean,"Dissolved oxygen, water, unfiltered, milligrams per liter (Mean)",0.606,0.044,-0.705,-0.855,-0.438
+DO_min,"Dissolved oxygen, water, unfiltered, milligrams per liter (Minimum)",0.591,-0.027,-0.667,-0.827,-0.481
+temp_mean,"Temperature, water, degrees Celsius (Mean)",0.531,0.018,0.908,1.0,0.229
+temp_min,"Temperature, water, degrees Celsius (Minimum)",0.51,0.005,0.894,0.996,0.249
+temp_max,"Temperature, water, degrees Celsius (Maximum)",0.532,0.034,0.916,0.995,0.207

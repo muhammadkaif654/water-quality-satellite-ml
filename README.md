@@ -76,7 +76,15 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-> Training and evaluation commands will be added as the Phase 1 pipeline is built.
+## Running Phase 1
+
+```bash
+python -m src.explore      # 1. data loading, preprocessing checks and exploration (paper Figs 2-3, VIF)
+```
+
+`src/data.py` loads the dataset with the paper's time-based split and provides the training-set z-score scaler used by every model. Step 1 writes `results/figures/fig2_data_overview.png`, `results/figures/fig3_preprocessing.png` and several tables in `results/tables/`. The most useful are `explore_vs_paper.csv` (our numbers next to the paper's) and `feature_label_check.csv`.
+
+> Model training and evaluation commands will be added as the next steps are built.
 
 ## Reproducibility
 

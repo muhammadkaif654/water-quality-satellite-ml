@@ -39,7 +39,13 @@ Daily maximum, minimum and mean values of:
 
 - **Already normalised.** All features and the target are scaled to 0–1 by the dataset authors. The target ranges from 0.574 to 0.963 in the training set (mean 0.664, SD 0.029), exactly as the paper reports. All published errors (e.g. MAE 0.0062) are on this 0–1 scale, not in pH units. The target only takes 38 distinct values, spaced 1/108 apart, which suggests pH was recorded to 0.1 units. If so, an MAE of 0.0062 is roughly 0.07 pH units.
 - **Train/test split is fixed by time.** Training is the first 423 days, test is the next 282 days. We keep this split, as the paper does, rather than shuffling.
-- **Same-day pH max and min are inputs.** The target (daily median pH) lies between that day's pH min and pH max in 98.4 % of training samples, so these two features carry a lot of information about the target.
+- **Each column was scaled separately**, so values cannot be compared across columns (e.g. a "pH max" value with the pH target).
+- **Some feature labels in the file look swapped.** `python -m src.explore` writes the evidence to `results/tables/feature_label_check.csv`:
+  - the column labelled *pH min* (3rd) behaves like conductance: tiny skewed values and r = 0.84–0.96 with conductance max/min;
+  - the column labelled *DO max* (6th) does not behave like DO: every other DO column falls in summer (r ≈ −0.7 with season), this one does not (r = −0.09), and it correlates 0.89 with pH max and 0.88 with the pH target, so it is most likely **pH min**;
+  - the column labelled *conductance mean* (5th) behaves like DO (r = 0.96 with DO mean, −0.82 with temperature), so it is most likely **DO max**.
+
+  We keep the file's labels so our results line up with the paper, which uses them as given. But the paper's conclusion that "dissolved oxygen maximum" is the top predictor probably refers to pH min. This is worth raising in the report.
 - **The dataset's own README says 36 sites**, but the file contains 37 stations. The paper also uses 37.
 
 ## Reference
