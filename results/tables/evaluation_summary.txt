@@ -1,0 +1,53 @@
+Phase 1 step 4: statistical evaluation (test set, 10,434 samples)
+
+Test metrics:
+             MAE    RMSE      R2    MAPE
+SVR       0.0061  0.0111  0.8590  0.9090
+GPR       0.0063  0.0109  0.8636  0.9334
+RF        0.0066  0.0116  0.8455  0.9802
+Ensemble  0.0060  0.0108  0.8658  0.8886
+LightGBM  0.0063  0.0110  0.8595  0.9402
+XGBoost   0.0065  0.0114  0.8502  0.9697
+TabNet    0.0065  0.0115  0.8463  0.9729
+
+5-fold CV MAE (contiguous-day folds, from step 3):
+            mean     std  paper_mean
+SVR       0.0064  0.0004      0.0056
+GPR       0.0067  0.0003      0.0058
+RF        0.0070  0.0007      0.0055
+Ensemble  0.0064  0.0004      0.0053
+
+Circular block bootstrap (1000 draws, 5-day blocks), 95 % CI of test MAE:
+          MAE_test  boot_mean  ci_low  ci_high  iqr_low  iqr_high  ci_width
+SVR         0.0061     0.0061  0.0058   0.0064   0.0060    0.0062    0.0006
+GPR         0.0063     0.0063  0.0060   0.0066   0.0062    0.0064    0.0006
+RF          0.0066     0.0066  0.0063   0.0069   0.0065    0.0067    0.0006
+Ensemble    0.0060     0.0060  0.0057   0.0063   0.0059    0.0061    0.0006
+LightGBM    0.0063     0.0063  0.0060   0.0066   0.0062    0.0064    0.0006
+XGBoost     0.0065     0.0065  0.0062   0.0068   0.0064    0.0066    0.0006
+TabNet      0.0065     0.0065  0.0062   0.0068   0.0064    0.0066    0.0006
+  Paper ensemble: 95 % CI 0.006-0.0066, IQR 0.0061-0.0063
+
+Wilcoxon signed-rank on paired absolute errors, Bonferroni alpha = 0.05/6 = 0.0083 (Table 2):
+     comparison  wilcoxon_W   p_value  significant  cohens_d  cliffs_delta  paper_W  paper_p  paper_cohens_d
+Ensemble vs SVR   2.579e+07 3.532e-06         True  -0.06314      -0.01582 21710705 1.09e-71          -0.178
+Ensemble vs GPR   2.231e+07  2.89e-57         True   -0.1215      -0.03865 23908740 5.28e-27          -0.095
+ Ensemble vs RF   2.205e+07 2.228e-63         True   -0.1955      -0.04118 24219537 1.84e-22          -0.097
+     SVR vs GPR   2.476e+07 1.369e-15         True  -0.04121      -0.02457 28778285 4.08e-07           0.055
+      SVR vs RF   2.464e+07 4.678e-17         True   -0.1046      -0.02644 28101394  0.00416            0.04
+      GPR vs RF   2.634e+07  0.004238         True  -0.07199     -0.005305 26940514    0.364          -0.007
+
+Ensemble vs comparison models (Bonferroni alpha = 0.05/3):
+          comparison  mean_abs_err_diff   p_value  significant  cohens_d  cliffs_delta
+Ensemble vs LightGBM         -0.0003501 4.062e-28         True  -0.09704      -0.03381
+ Ensemble vs XGBoost         -0.0005392 1.287e-28         True   -0.1223      -0.04053
+  Ensemble vs TabNet         -0.0005678 6.284e-75         True   -0.1523      -0.04858
+
+Day-level check (daily mean absolute error, 282 days; errors within a day are not independent):
+     comparison  n_days  p_value_daily  significant
+Ensemble vs SVR     282      1.751e-07         True
+Ensemble vs GPR     282      3.958e-22         True
+ Ensemble vs RF     282      8.052e-37         True
+     SVR vs GPR     282       6.28e-05         True
+      SVR vs RF     282      2.434e-16         True
+      GPR vs RF     282       1.97e-09         True

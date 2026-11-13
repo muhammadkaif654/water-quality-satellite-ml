@@ -63,8 +63,10 @@ evaluation:       # Section 2.4
   bootstrap:
     iterations: 1000
     method: circular_block
-    block_size: 5
+    block_size: 5      # paper: block size 5
+    block_unit: days   # a block = 5 consecutive test days (all 37 stations), preserving time dependence
     ci: 95
+    seed: 42
   significance:
     test: wilcoxon_signed_rank
     correction: bonferroni   # alpha = 0.05 / 6 pairwise comparisons
