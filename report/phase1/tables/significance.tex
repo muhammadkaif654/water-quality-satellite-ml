@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lccrcr@{}}
+\toprule
+& \multicolumn{3}{c}{Ours} & \multicolumn{2}{c}{Paper} \\ \cmidrule(lr){2-4}\cmidrule(l){5-6}
+Comparison & $p$ (sample) & $p$ (day) & $d$ & $p$ & $d$ \\
+\midrule
+Ensemble vs SVR & $3.53\times10^{-6}$ & $1.75\times10^{-7}$ & $-0.063$ & $1.09\times10^{-71}$ & $-0.178$ \\
+Ensemble vs GPR & $2.89\times10^{-57}$ & $3.96\times10^{-22}$ & $-0.122$ & $5.28\times10^{-27}$ & $-0.095$ \\
+Ensemble vs RF & $2.23\times10^{-63}$ & $8.05\times10^{-37}$ & $-0.195$ & $1.84\times10^{-22}$ & $-0.097$ \\
+SVR vs GPR & $1.37\times10^{-15}$ & $6.28\times10^{-5}$ & $-0.041$ & $4.08\times10^{-7}$ & $+0.055$ \\
+SVR vs RF & $4.68\times10^{-17}$ & $2.43\times10^{-16}$ & $-0.105$ & 0.004 & $+0.040$ \\
+GPR vs RF & 0.004 & $1.97\times10^{-9}$ & $-0.072$ & 0.364 & $-0.007$ \\
+\bottomrule
+\end{tabular}

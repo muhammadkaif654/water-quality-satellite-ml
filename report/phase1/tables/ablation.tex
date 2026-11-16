@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lrrcrr@{}}
+\toprule
+& \multicolumn{3}{c}{Ours} & \multicolumn{2}{c}{Paper} \\ \cmidrule(lr){2-4}\cmidrule(l){5-6}
+Configuration & MAE & $\Delta$\% & 95\% CI & MAE & $\Delta$\% \\
+\midrule
+Full ensemble & 0.00597 & -- & -- & 0.0062 & -- \\
+Without RF & 0.00603 & $+0.94$ & [$+0.11$, $+1.75$] & 0.0065 & $+4.43$ \\
+Without GPR & 0.00604 & $+1.09$ & [$+0.42$, $+1.75$] & 0.0064 & $+1.90$ \\
+Without SVR & 0.00614 & $+2.76$ & [$+2.11$, $+3.45$] & 0.0062 & $-0.88$ \\
+SVR only & 0.00612 & $+2.47$ & -- & 0.0068 & $+9.15$ \\
+GPR only & 0.00626 & $+4.79$ & -- & 0.0066 & $+4.94$ \\
+RF only & 0.00660 & $+10.46$ & -- & 0.0066 & $+5.53$ \\
+\bottomrule
+\end{tabular}

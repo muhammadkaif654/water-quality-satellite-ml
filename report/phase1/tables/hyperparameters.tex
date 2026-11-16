@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lp{6.2cm}@{}}
+\toprule
+Model & Settings \\
+\midrule
+SVR & RBF kernel, $C=1.0$, $\varepsilon=0.1$, $\gamma=1/d=1/11$ \\
+GPR & Squared exponential (isotropic) + noise; SR approx., active set 500 \\
+RF & 100 trees, min. leaf 5, $\lceil\sqrt{d}\rceil=4$ features/split \\
+Ensemble & Inverse-MAE weights from 5-fold CV (contiguous days) \\
+LightGBM & 100 trees, lr 0.1, 31 leaves (defaults) \\
+XGBoost & 100 trees, lr 0.3, depth 6 (defaults) \\
+TabNet & $n_d=n_a=8$, 3 steps, $\le$200 epochs, patience 20 \\
+All & Seed 42; z-score on training data only \\
+\bottomrule
+\end{tabular}

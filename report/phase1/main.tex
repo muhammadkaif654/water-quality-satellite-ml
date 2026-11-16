@@ -1,0 +1,624 @@
+% =====================================================================
+%  Phase 1 report: implementation of the base paper
+%  IEEE conference format. Compile with pdfLaTeX + BibTeX (Overleaf default).
+%  Tables in tables/ are generated from the results by `python -m src.make_report`;
+%  figures in figures/ come from results/figures/.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+% ---------- cover page details: fill these in ----------
+\newcommand{\projecttitle}{Machine Learning Approach for Water Quality (pH) Prediction Using Spatiotemporal Monitoring Data}
+\newcommand{\basepapertitle}{Ensemble Machine Learning for Operational Water Quality Monitoring Using Weighted Model Fusion for pH Forecasting}
+\newcommand{\groupnumber}{[Group No.]}
+\newcommand{\coursename}{Machine Learning}
+\newcommand{\coursecode}{[Course Code]}
+\newcommand{\coursesection}{[Section]}
+\newcommand{\instructor}{[Instructor Name]}
+\newcommand{\submissiondate}{[Submission Date]}
+% -------------------------------------------------------
+
+% table helper: shrink a generated table to the column width if it is wider
+\newcommand{\gentable}[1]{\begin{adjustbox}{max width=\columnwidth}\input{tables/#1}\end{adjustbox}}
+\newcommand{\gentablewide}[1]{\begin{adjustbox}{max width=\textwidth}\input{tables/#1}\end{adjustbox}}
+
+\begin{document}
+
+% =====================================================================
+% COVER PAGE
+% =====================================================================
+\onecolumn
+\thispagestyle{empty}
+\begin{center}
+\vspace*{1.5cm}
+{\Large National University of Computer and Emerging Sciences (FAST-NUCES)\par}
+\vspace{0.3cm}
+{\large Islamabad Campus\par}
+\vspace{2cm}
+{\Large\bfseries Semester Project -- Phase 1 Report\par}
+\vspace{0.4cm}
+{\large Base Paper Implementation\par}
+\vspace{1.5cm}
+{\LARGE\bfseries \projecttitle\par}
+\vspace{1.5cm}
+\begin{tabular}{@{}>{\bfseries}l p{10cm}@{}}
+Base paper: & \basepapertitle\ (W.~Chen \emph{et al.}, \emph{Sustainability}, vol.~18, no.~3, art.~1200, 2026) \\[6pt]
+Group: & \groupnumber \\[6pt]
+Members: & Muhammad Kaif (24I-0071) \\
+         & Humna Wasim Janjua (24I-0048) \\[6pt]
+Course: & \coursename\ (\coursecode), Section \coursesection \\[6pt]
+Instructor: & \instructor \\[6pt]
+Degree: & BS Artificial Intelligence \\[6pt]
+Submission date: & \submissiondate \\
+\end{tabular}
+\vfill
+{\small Code and results: \url{https://github.com/muhammadkaif654/water-quality-satellite-ml}\par}
+\end{center}
+\clearpage
+\twocolumn
+\setcounter{page}{1}
+
+% =====================================================================
+% TITLE
+% =====================================================================
+\title{\projecttitle\\[2pt]
+\large Phase 1: Reproducing an Ensemble Learning Framework for pH Prediction}
+
+\author{\IEEEauthorblockN{Muhammad Kaif (24I-0071) \qquad Humna Wasim Janjua (24I-0048)}
+\IEEEauthorblockA{BS Artificial Intelligence, FAST-NUCES Islamabad, Pakistan\\
+i240071@isb.nu.edu.pk, i240048@isb.nu.edu.pk}}
+
+\maketitle
+
+\begin{abstract}
+This report presents our implementation of the base paper by Chen \emph{et al.}~\cite{chen2026ensemble}, which predicts the daily pH of river water at 37 USGS monitoring stations in Georgia, USA, from 11 other water-quality measurements. The paper combines Support Vector Regression (SVR), Gaussian Process Regression (GPR) and Random Forest (RF) in an ensemble whose weights are the inverse of each model's cross-validated mean absolute error (MAE). We reimplemented the full pipeline in Python on the same public dataset with the same time-based split, including the paper's comparison models (LightGBM, XGBoost, TabNet), statistical tests, feature-importance analysis and ablation study. Our ensemble reaches a test MAE of 0.0060 and $R^2$ of 0.866 (paper: 0.0062 and 0.853) and is significantly better than every other model, which confirms the paper's main claim. The data statistics, the station- and day-level error patterns and the residual diagnostics also match the paper closely. Several secondary claims do not hold: our SVR is the strongest single model and the most important ensemble member (the paper found RF), TabNet performs far better than reported, and the train and test distributions are not statistically identical. We trace these differences to implementation details, to a shuffled cross-validation that leaks information between neighbouring days, and to dataset feature labels that appear to be swapped. Each finding is backed by robustness checks, and all results are reproducible from our code.
+\end{abstract}
+
+\begin{IEEEkeywords}
+water quality, pH prediction, ensemble learning, support vector regression, Gaussian process regression, random forest, reproducibility
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction and Problem Understanding}
+\label{sec:intro}
+% =====================================================================
+
+\subsection{Problem and Motivation}
+The pH of surface water is one of the basic indicators of its chemical state. It controls the solubility of metals and nutrients, the toxicity of many pollutants and the health of aquatic life, and changes of only 0.1--0.2 pH units can matter ecologically~\cite{chen2026ensemble}. Continuous monitoring is expensive: probes drift and need maintenance, and laboratory analysis is slow. A model that estimates pH reliably from other routinely measured quantities, such as dissolved oxygen (DO), specific conductance and temperature, can fill gaps in monitoring records, flag faulty sensors and support early warning.
+
+pH depends on these variables in a non-linear way. For example, photosynthesis raises DO and removes CO$_2$, which raises pH, but the strength of this link differs between rivers and seasons. Simple linear or empirical formulas therefore capture it poorly, which motivates machine learning (ML).
+
+\subsection{Task Definition}
+The task is supervised regression. For station $s$ on day $t$, the input $\mathbf{x}_{s,t}\in\mathbb{R}^{11}$ holds the daily maximum, minimum and mean of DO, specific conductance and water temperature, plus the daily maximum and minimum of pH. The target $y_{s,t}$ is the daily median pH. A model $f$ is trained on the first 423 days and evaluated on the following 282 days, so the test set is genuinely in the future of the training data.
+
+\subsection{Objective of the Base Paper}
+Chen \emph{et al.}~\cite{chen2026ensemble} argue that most studies use a single algorithm, while different algorithms capture different aspects of the data. They propose a weighted ensemble of SVR, GPR and RF, compare it with state-of-the-art models, test the differences statistically, analyse feature importance and per-station errors, and run an ablation study.
+
+\subsection{Objectives and Contributions of This Report}
+Phase~1 asks us to implement the base paper and compare our results with the reported ones. Our contributions are:
+\begin{itemize}
+\item a complete, open Python reimplementation of the paper's pipeline on the same dataset and split, including our own Subset-of-Regressors GPR to match the paper's MATLAB setup;
+\item a side-by-side comparison of every reported table and figure, separating the paper's numbers from ours;
+\item an evaluation of which claims reproduce, with robustness checks for the results that differ;
+\item three issues in the original study that matter for Phase~2: leakage in its cross-validation, apparently swapped feature labels in the dataset, and two inconsistent statistics.
+\end{itemize}
+
+% =====================================================================
+\section{Base Paper Summary}
+\label{sec:basepaper}
+% =====================================================================
+The paper uses a public spatiotemporal dataset built by Zhao \emph{et al.}~\cite{zhao2019spatial} from US Geological Survey (USGS) records: 37 stations in Georgia over 705 days (28 January 2016 to 1 January 2018), with 11 predictors and pH as the target. It keeps the dataset's time-based split of 423 training and 282 test days (15,651 and 10,434 samples) and standardises features and target with z-scores computed on the training set.
+
+\textbf{Base learners.} SVR uses an RBF kernel with $C=1$, $\varepsilon=0.1$ and kernel width set from the number of features. GPR uses a squared-exponential kernel and, because the training set exceeds 2000 samples, MATLAB's Subset of Regressors (SR) approximation with an active set of 500 points. RF uses 100 trees, a minimum leaf size of 5 and $\lceil\sqrt{d}\rceil$ features per split.
+
+\textbf{Weighted fusion.} The three predictions are averaged with weights proportional to the inverse of each model's 5-fold cross-validation (CV) MAE, giving RF 34.27\%, SVR 33.26\% and GPR 32.47\%.
+
+\textbf{Evaluation.} Models are compared with MAE, RMSE, $R^2$ and MAPE. The paper reports 5-fold CV results, circular block-bootstrap confidence intervals, Wilcoxon signed-rank tests with Bonferroni correction and effect sizes, and a comparison with LightGBM, XGBoost and TabNet.
+
+\textbf{Analysis.} The paper analyses station and daily errors, residual diagnostics, RF and ensemble permutation importance, partial dependence, feature interactions, an ablation study and weight sensitivity. It also presents a software platform for operational use.
+
+\textbf{Key findings.} The ensemble achieves a test MAE of 0.0062 and $R^2$ of 0.8533, beating all base learners and matching or beating LightGBM and XGBoost, while TabNet is clearly worse ($R^2=0.68$). RF is described as the strongest base learner and the most critical ensemble member (removing it raises MAE by 4.43\%), while removing SVR slightly improves the ensemble. The ``dissolved oxygen maximum'' is reported as the most important predictor (22.1\%), and stations 12, 29 and 33 have the largest errors.
+
+% =====================================================================
+\section{Dataset Description}
+\label{sec:data}
+% =====================================================================
+We use the dataset that the paper itself uses: the \emph{Water Quality Prediction} dataset in the UCI Machine Learning Repository~\cite{uci733} (CC BY 4.0), created by Zhao \emph{et al.}~\cite{zhao2019spatial} from USGS daily records. No alternative dataset was needed.
+
+\textbf{Structure.} The file stores 423 training and 282 test days. Each day is a $37\times11$ matrix (stations $\times$ features), and the target is a $37\times\text{days}$ matrix of daily median pH. Training covers 28 January 2016 to 25 March 2017 and testing 26 March 2017 to 1 January 2018, which gives 15,651 training and 10,434 test samples with no missing values. The 37 stations belong to three connected water systems: 28 stations around Atlanta, 8 on the Georgia coast and one separate station. The dataset's own documentation mentions 36 sites, but the file contains 37, as does the paper.
+
+\textbf{Features and target.} Table~\ref{tab:features} lists the 11 features in file order (F1--F11, the numbering used by the paper). The target is ``pH, water, unfiltered, field, standard units (median)''.
+
+\textbf{Characteristics.} The dataset authors have already scaled every feature and the target to $[0,1]$, each column separately, and do not provide the original ranges. All errors, ours and the paper's, are therefore on this normalised scale. The target takes only 38 distinct values spaced $1/108$ apart, which suggests pH recorded to 0.1 units. If so, a normalised MAE of 0.0060 corresponds to roughly 0.065 pH units. The training target ranges from 0.574 to 0.963 (mean 0.664, SD 0.029), so the variance to be explained is small.
+
+\begin{table}[!t]
+\caption{Input features as stored in the dataset file, their correlation with the pH target on the training set, and the quantity each column appears to behave like (Section~\ref{sec:labels}).}
+\label{tab:features}
+\centering\footnotesize
+\gentable{features}
+\end{table}
+
+% =====================================================================
+\section{Preprocessing}
+\label{sec:prep}
+% =====================================================================
+
+\subsection{Steps Performed}
+\begin{enumerate}
+\item \textbf{Loading and reshaping.} The MATLAB file is read with SciPy, and the (day, station, feature) arrays are flattened into one row per station-day, keeping the day, date, station ID and water-system group.
+\item \textbf{Missing values and cleaning.} None are needed: the file has no missing values, and the paper applies no cleaning or outlier removal. We did not either, so that results stay comparable.
+\item \textbf{Train/test split.} We keep the dataset's fixed time-based split (first 423 days for training, last 282 for testing) rather than shuffling, because shuffling would let the model see days surrounding each test day.
+\item \textbf{Scaling.} Each feature and the target are z-scored, $x' = (x-\mu)/\sigma$, with $\mu$ and $\sigma$ from the training set only (paper Eq.~1), and the same transform is applied to the test set. Predictions are mapped back to the dataset's scale before evaluation. Inside cross-validation the scaler is refitted on each training fold.
+\item \textbf{Encoding and feature selection.} Not applicable: all features are numeric, and the paper uses all 11 features.
+\end{enumerate}
+
+\subsection{Reproduction of the Paper's Data Analysis}
+We repeated the paper's exploratory analysis (paper Figs.~2--3), shown in Figs.~\ref{fig:overview} and~\ref{fig:prep}. Table~\ref{tab:prepcheck} compares the key numbers. Sample counts, target statistics, PCA variance (PC1 54.1\%, PC2 26.0\%) and the two highlighted correlations match the paper exactly.
+
+The exception is the Kolmogorov--Smirnov (KS) test~\cite{massey1951kolmogorov} between the training and test pH distributions. The paper reports $p=1.0000$, i.e.\ identical distributions. We obtain $D=0.043$ and $p=1.25\times10^{-10}$. The two histograms look very similar (Fig.~\ref{fig:overview}b), but with more than 26,000 samples even this small difference is highly significant, so the claim of identical distributions does not hold.
+
+The variance inflation factors (VIF) confirm strong multicollinearity, as the paper notes: 1584 for mean temperature, 519 and 377 for minimum and maximum temperature, and 206 for minimum conductance. This mostly matters for interpreting feature importance, since the models themselves are robust to it.
+
+\begin{table}[!t]
+\caption{Data statistics: paper vs.\ our implementation.}
+\label{tab:prepcheck}
+\centering\footnotesize
+\gentable{preprocessing_check}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig2_data_overview.png}
+\caption{Data overview (paper Fig.~2): (a) pH of every station over time (dashed line: train/test boundary), (b) training vs.\ test pH distributions with KS test, (c) representative station series, (d) feature correlation matrix (training set, labels as stored in the file).}
+\label{fig:overview}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3_preprocessing.png}
+\caption{Preprocessing (paper Fig.~3): (a) features as stored, (b) after z-scoring, (c) PCA of the standardised features, (d) pH distribution with a normal fit.}
+\label{fig:prep}
+\end{figure*}
+
+\subsection{Feature-Label Check}
+\label{sec:labels}
+Each column was min-max scaled separately, so its values cannot be compared directly with its label. We therefore checked whether each column \emph{behaves} like its label, using three physical expectations:
+\begin{itemize}
+\item the three conductance statistics should correlate strongly with each other;
+\item DO should fall in summer, since warm water holds less oxygen;
+\item pH statistics should track the pH target.
+\end{itemize}
+
+Three columns break these expectations (Table~\ref{tab:features}):
+\begin{itemize}
+\item \emph{F3, labelled pH minimum,} has tiny, skewed values like the conductance columns and correlates 0.84 and 0.96 with conductance max and min.
+\item \emph{F6, labelled DO maximum,} shows no seasonal cycle ($r=-0.09$ with a summer indicator, against about $-0.7$ for the other DO columns), but correlates 0.89 with pH maximum and 0.88 with the target. It behaves like pH minimum.
+\item \emph{F5, labelled conductance mean,} correlates 0.96 with DO mean and $-0.82$ with temperature, so it behaves like DO maximum.
+\end{itemize}
+
+We keep the file's labels so that our results line up with the paper, but this evidence affects how the paper's feature-importance conclusions should be read (Section~\ref{sec:results-features}).
+
+% =====================================================================
+\section{Methodology and Implementation}
+\label{sec:method}
+% =====================================================================
+Fig.~\ref{fig:workflow} shows the workflow. Everything is implemented in Python with NumPy~\cite{harris2020array}, SciPy~\cite{virtanen2020scipy} and scikit-learn~\cite{pedregosa2011scikit}, and all settings live in one configuration file.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[node distance=3.2mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, text width=7.4cm},
+  small/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, text width=2.05cm},
+  arr/.style={-{Latex[length=1.6mm]}, semithick}]
+\node[box] (data) {\textbf{UCI Water Quality Prediction dataset} (USGS; 37 stations, 705 days, 11 features, pH target)};
+\node[box, below=of data] (split) {Flatten to station-day rows; fixed time split: 423 training days (15,651 samples) / 282 test days (10,434)};
+\node[box, below=of split] (scale) {z-score features and pH with training statistics only};
+\node[small, below=5mm of scale] (gpr) {\textbf{GPR}\\squared exp., SR (500)};
+\node[small, left=2.5mm of gpr] (svr) {\textbf{SVR}\\RBF, $C{=}1$, $\varepsilon{=}0.1$};
+\node[small, right=2.5mm of gpr] (rf) {\textbf{RF}\\100 trees, leaf 5};
+\node[box, below=5mm of gpr] (cv) {5-fold CV on training days (contiguous blocks, scaling refitted per fold)\\
+$w_i = (1/\mathrm{MAE}_i) / \sum_k (1/\mathrm{MAE}_k)$};
+\node[box, below=of cv] (ens) {\textbf{Weighted ensemble} $\hat y = \sum_i w_i \hat y_i$ (base learners refitted on all training data)};
+\node[box, below=of ens] (eval) {Test evaluation: MAE, RMSE, $R^2$, MAPE; comparison with LightGBM, XGBoost, TabNet};
+\node[box, below=of eval] (ana) {Block bootstrap, Wilcoxon tests, feature importance, spatiotemporal errors, ablation, robustness checks};
+\draw[arr] (data) -- (split);
+\draw[arr] (split) -- (scale);
+\draw[arr] (scale.south) -- ++(0,-2mm) -| (svr.north);
+\draw[arr] (scale.south) -- (gpr.north);
+\draw[arr] (scale.south) -- ++(0,-2mm) -| (rf.north);
+\draw[arr] (svr.south) -- ++(0,-2mm) -| (cv.north);
+\draw[arr] (gpr.south) -- (cv.north);
+\draw[arr] (rf.south) -- ++(0,-2mm) -| (cv.north);
+\draw[arr] (cv) -- (ens);
+\draw[arr] (ens) -- (eval);
+\draw[arr] (eval) -- (ana);
+\end{tikzpicture}
+\caption{Workflow of our implementation.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Base Learners}
+\textbf{SVR}~\cite{smola2004tutorial} fits $f(\mathbf{x}) = \sum_i(\alpha_i-\alpha_i^*)K(\mathbf{x}_i,\mathbf{x})+b$ with the $\varepsilon$-insensitive loss and the RBF kernel $K(\mathbf{x},\mathbf{x}') = \exp(-\gamma\|\mathbf{x}-\mathbf{x}'\|^2)$, using $C=1$, $\varepsilon=0.1$ and $\gamma=1/d=1/11$ as described in the paper.
+
+\textbf{GPR}~\cite{rasmussen2006gaussian} uses a signal-variance-scaled isotropic squared-exponential kernel plus a noise term. The paper relies on MATLAB's Subset of Regressors (SR) approximation with 500 active points, which scikit-learn does not provide, so we implemented it ourselves~\cite{quinonero2005unifying}. We draw an active set $Z$ of 500 training points at random and estimate the kernel hyperparameters by maximising the marginal likelihood on $Z$. The predictive mean then uses all $n$ training points through $Z$:
+\begin{equation}
+\mu(\mathbf{x}_*) = K_{*Z}\left(K_{ZX}K_{XZ} + \sigma_n^2 K_{ZZ}\right)^{-1}K_{ZX}\,\mathbf{y}.
+\end{equation}
+The fitted kernel is $4.58^2\cdot\mathrm{RBF}(\ell=9.2)$ with noise variance $0.083$ (standardised scale).
+
+\textbf{RF}~\cite{breiman2001random} averages $B=100$ regression trees, $\hat y = \frac1B\sum_{b} T_b(\mathbf{x})$, with a minimum leaf size of 5 and $\lceil\sqrt{11}\rceil=4$ candidate features per split. scikit-learn's default \texttt{"sqrt"} option would give 3, so we set 4 explicitly.
+
+\subsection{Weighted Fusion and Cross-Validation}
+Following the paper (Eqs.~5--6), the ensemble prediction is
+\begin{equation}
+\hat y_{\mathrm{ens}} = \sum_{i=1}^{3} w_i \hat y_i, \qquad w_i = \frac{1/\mathrm{MAE}_i}{\sum_{k=1}^{3} 1/\mathrm{MAE}_k},
+\end{equation}
+where $\mathrm{MAE}_i$ is model $i$'s mean validation MAE over 5-fold CV on the training set~\cite{dietterich2000ensemble}. The paper does not say how the folds are formed. Because the data are a daily time series, we split the training \emph{days} into five contiguous blocks, so that a day (all 37 stations) is never split across folds and neighbouring days do not appear on both sides of a split~\cite{bergmeir2012use,roberts2017cross}. For comparison we also run the conventional shuffled row-level folds. The base learners are then refitted on the full training set, and the ensemble combines their test predictions.
+
+\subsection{Comparison Models}
+LightGBM~\cite{ke2017lightgbm}, XGBoost~\cite{chen2016xgboost} and TabNet~\cite{arik2021tabnet} are trained on the same standardised data. The paper gives no settings for them, so library defaults are used. TabNet (PyTorch~\cite{paszke2019pytorch}, CPU) stops early on the last 20\% of training days, so the test set is never used during training.
+
+\subsection{Evaluation Protocol}
+All metrics are computed on the dataset's normalised pH scale, as in the paper:
+\begin{align}
+\mathrm{MAE} &= \tfrac1n\textstyle\sum|y_i-\hat y_i|, &
+\mathrm{RMSE} &= \sqrt{\tfrac1n\textstyle\sum(y_i-\hat y_i)^2}, \nonumber\\
+R^2 &= 1-\frac{\sum(y_i-\hat y_i)^2}{\sum(y_i-\bar y)^2}, &
+\mathrm{MAPE} &= \tfrac{100}{n}\textstyle\sum\left|\frac{y_i-\hat y_i}{y_i}\right|.
+\end{align}
+
+\textbf{Confidence intervals} come from a circular block bootstrap~\cite{politis1992circular} with 1000 draws and blocks of 5 consecutive test days (all stations together), which preserves day-to-day dependence.
+
+\textbf{Pairwise comparisons} use Wilcoxon signed-rank tests~\cite{wilcoxon1945individual} on paired absolute errors, with a Bonferroni correction~\cite{dunn1961multiple} ($\alpha=0.05/6$). Effect sizes are Cohen's $d$ for paired data~\cite{cohen1988statistical} and Cliff's $\delta$~\cite{cliff1993dominance}. Because errors at the 37 stations on the same day are not independent, we repeat each test on the 282 daily mean errors.
+
+\subsection{Analysis Methods}
+\begin{itemize}
+\item \textbf{RF importance:} out-of-bag permutation importance, implemented as in MATLAB's \texttt{oobPermutedPredictorImportance}: for each tree, the increase in out-of-bag MSE after permuting a feature, averaged over trees and divided by its standard deviation.
+\item \textbf{Ensemble importance:} the increase in test MAE when each feature is permuted (3 repeats).
+\item \textbf{Partial dependence}~\cite{friedman2001greedy} for the two most important features.
+\item \textbf{Interaction strength:} the change in a feature's correlation with pH between the low and high halves of another feature, the paper's conditional-correlation idea.
+\item \textbf{Errors:} per station and per day.
+\item \textbf{Residual diagnostics:} lag-1 autocorrelation, Durbin--Watson~\cite{durbin1950testing}, Ljung--Box~\cite{ljung1978measure} and Jarque--Bera~\cite{jarque1980efficient} tests.
+\item \textbf{Ablation:} remove each base learner and recompute the weights of the rest from their CV MAE.
+\item \textbf{Weight sensitivity:} a grid over all weight combinations in steps of 0.02.
+\end{itemize}
+
+\subsection{Deviations from the Paper}
+\begin{itemize}
+\item Python/scikit-learn instead of MATLAB, so SVR kernel-scale selection and GPR hyperparameter fitting may differ in detail.
+\item GPR uses our own SR implementation.
+\item CV folds are contiguous blocks of days (the paper does not specify; shuffled folds are reported as well).
+\item Comparison models use library defaults, because the paper gives no settings.
+\item The paper's software platform (its Section~3.7) is not part of this phase and was not built.
+\end{itemize}
+
+% =====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% =====================================================================
+Tables~\ref{tab:env} and~\ref{tab:hyper} list the environment and settings. All experiments run on a laptop CPU, and no GPU is needed. The heaviest step, TabNet, trains in about 72\,s. Training times for SVR, GPR and RF are 5.7\,s, 3.3\,s and 0.5\,s, against the paper's 3.6\,s, 21.9\,s and 5.7\,s; timings depend on hardware and software and are not directly comparable.
+
+A fixed seed (42) and a single configuration file make every number in this report reproducible. One command per step regenerates all results, as listed in the repository README~\cite{ourrepo}:
+\begin{itemize}
+\item exploration: \texttt{src.explore};
+\item base models: \texttt{src.train\_base};
+\item ensemble and comparison models: \texttt{src.train\_ensemble};
+\item statistical evaluation: \texttt{src.evaluate};
+\item analysis: \texttt{src.analyze};
+\item robustness checks: \texttt{src.verify};
+\item report tables: \texttt{src.make\_report}.
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Software and hardware environment.}
+\label{tab:env}
+\centering\footnotesize
+\gentable{environment}
+\end{table}
+
+\begin{table}[!t]
+\caption{Model settings used in our implementation ($d=11$ features).}
+\label{tab:hyper}
+\centering\footnotesize
+\gentable{hyperparameters}
+\end{table}
+
+% =====================================================================
+\section{Results and Evaluation}
+\label{sec:results}
+% =====================================================================
+All numbers in this section were produced by our code. Where the paper's values are shown, they are labelled ``Paper''.
+
+\subsection{Predictive Accuracy}
+Table~\ref{tab:main} and Fig.~\ref{fig:comparison} give test-set performance for all seven models.
+\begin{itemize}
+\item \textbf{Ensemble:} the best model on all four metrics (MAE 0.0060, RMSE 0.0108, $R^2$ 0.8658, MAPE 0.89\%), slightly better than the paper's ensemble (MAE 0.0062, $R^2$ 0.8533).
+\item \textbf{RF:} reproduces the paper almost exactly (MAE 0.0066 vs.\ 0.0066).
+\item \textbf{SVR and GPR:} clearly better than reported. SVR, with MAE 0.0061, is the strongest single model, whereas the paper ranks it last among the base learners.
+\item \textbf{LightGBM and XGBoost:} match the paper to within about 0.0001 MAE.
+\item \textbf{TabNet:} reaches $R^2=0.846$, far above the paper's 0.683.
+\end{itemize}
+On the training set the ensemble reaches MAE 0.0052 and $R^2$ 0.900 (paper: 0.0044 and 0.923), so our models fit the training data slightly less tightly. Fig.~\ref{fig:predictions} shows the ensemble's predictions and the residual Q--Q plot (paper Fig.~4d--f). Residuals are tightly concentrated around zero with a heavy right tail, as the paper describes.
+
+\begin{table}[!t]
+\caption{Test-set performance (10,434 samples): values reported in the paper vs.\ values obtained by our implementation. Bold: best of our results.}
+\label{tab:main}
+\centering\footnotesize
+\gentable{main_results}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig5_model_comparison.png}
+\caption{Test-set MAE, RMSE, $R^2$ and MAPE for all models, paper (grey) vs.\ ours (blue) (paper Fig.~5 / Table~1).}
+\label{fig:comparison}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig4def_ensemble_predictions.png}
+\caption{Ensemble predictions (paper Fig.~4d--f): (d) training set, (e) test set, (f) Q--Q plot of test residuals.}
+\label{fig:predictions}
+\end{figure*}
+
+\subsection{Ensemble Weights and Cross-Validation}
+Table~\ref{tab:cv} and Fig.~\ref{fig:weights} show CV errors and weights. With contiguous-day folds our weights are SVR 34.8\%, GPR 33.2\% and RF 32.1\%, so SVR, not RF as in the paper, gets the largest weight. Our CV MAEs (0.0064--0.0070) are also higher than the paper's (0.0055--0.0058).
+
+With shuffled folds, our CV MAEs approach the paper's for RF and SVR (0.0056 vs.\ 0.0055 and 0.0058 vs.\ 0.0056; GPR 0.0064 vs.\ 0.0058), and the weights (RF 35.3\%, SVR 33.7\%, GPR 30.9\%) follow the paper's ranking, with RF on top. This strongly suggests that the paper shuffled its folds. Shuffling places days adjacent to each validation day in the training folds, so validation is no longer on unseen time periods. RF benefits most: its CV error drops by 20\% under shuffling, against 9.5\% for SVR and 5.8\% for GPR. The paper's conclusion that RF is the strongest base learner therefore rests on leaky validation; on the genuine future test set, RF is the weakest of the three.
+
+\begin{table}[!t]
+\caption{5-fold CV MAE and ensemble weights with contiguous-day folds (ours, mean $\pm$ SD), shuffled folds (ours) and the paper.}
+\label{tab:cv}
+\centering\footnotesize
+\gentable{cv_weights}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig4b_ensemble_weights.png}
+\caption{Ensemble weights: paper vs.\ ours (contiguous-day CV) (paper Fig.~4b).}
+\label{fig:weights}
+\end{figure}
+
+\subsection{Uncertainty and Statistical Significance}
+Table~\ref{tab:boot} and Fig.~\ref{fig:robust} give block-bootstrap 95\% confidence intervals. Our ensemble's interval is 0.0057--0.0063, exactly as wide as the paper's (0.0060--0.0066) but shifted down by our lower MAE.
+
+Table~\ref{tab:sig} reproduces the paper's significance tests (its Table~2).
+\begin{itemize}
+\item \textbf{Main claim confirmed:} the ensemble is significantly better than SVR, GPR and RF.
+\item \textbf{Comparison models:} the ensemble is also significantly better than LightGBM, XGBoost and TabNet (all $p<10^{-27}$), which the paper did not test.
+\item \textbf{Effect sizes are small} ($|d|=0.06$--$0.20$; Cliff's $|\delta|\le0.05$), as the paper also notes. With 10,434 paired samples, very small differences become ``significant''.
+\item \textbf{Independence:} the sample-level tests treat all station-days as independent, which they are not, so the paper's extremely small $p$-values (down to $10^{-71}$) overstate the evidence. Our day-level tests, which use one value per day, confirm every conclusion.
+\item \textbf{Differences from the paper:} SVR is significantly better than GPR and RF in our run, and GPR vs.\ RF is significant (the paper: $p=0.364$).
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Circular block-bootstrap (1000 draws, 5-day blocks) test MAE: 95\% confidence interval and interquartile range.}
+\label{tab:boot}
+\centering\footnotesize
+\gentable{bootstrap}
+\end{table}
+
+\begin{table}[!t]
+\caption{Wilcoxon signed-rank tests on paired absolute errors (paper Table~2). Ours: sample-level and day-level $p$-values; $d$: paired Cohen's $d$ (negative: first model has smaller errors). All our comparisons are significant at the Bonferroni level $0.05/6$.}
+\label{tab:sig}
+\centering\footnotesize
+\gentable{significance}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig10_cv_and_bootstrap.png}
+\caption{Robustness (paper Fig.~10): (a) 5-fold CV MAE with contiguous-day folds (bars: ours, mean $\pm$ SD; diamonds: paper), (b) block-bootstrap 95\% CIs of test MAE (black: paper's ensemble interval).}
+\label{fig:robust}
+\end{figure*}
+
+\subsection{Spatiotemporal and Residual Analysis}
+Table~\ref{tab:spatio} and Figs.~\ref{fig:spatio}--\ref{fig:diag} show that the paper's error patterns reproduce closely:
+\begin{itemize}
+\item \textbf{Stations:} station 13 has the lowest error and station 12 the highest. The three highest-error stations are 12, 29 and 33, exactly the paper's set. These stations have more variable pH (SD 0.024--0.048, against a network mean of 0.019), which supports the paper's explanation.
+\item \textbf{Days:} the worst test days are days 58 and 87--88, matching the paper's ``around days 55--60 and 85--90''.
+\item \textbf{Autocorrelation:} residuals are autocorrelated over time (Ljung--Box significant at 30 of 37 stations, the same count as the paper).
+\end{itemize}
+
+One reported number is internally inconsistent. The paper gives a residual SD of 0.0082 for its ensemble, but an RMSE of 0.0113. With a near-zero residual mean these should be almost equal; ours are 0.0107 and 0.0108.
+
+\begin{table}[!t]
+\caption{Spatiotemporal error and residual diagnostics of the ensemble (test set): paper vs.\ ours.}
+\label{tab:spatio}
+\centering\footnotesize
+\gentable{spatiotemporal}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig6_spatiotemporal_errors.png}
+\caption{Spatiotemporal errors (paper Fig.~6): (a) observed vs.\ predicted pH at the best and worst station, (b) MAE per station (red: three highest), (c) daily MAE with trend, (d) absolute-error percentiles, (e) disagreement between base learners.}
+\label{fig:spatio}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig7_error_diagnosis.png}
+\caption{Error diagnosis (paper Fig.~7): (a) residuals vs.\ fitted, (b) residual distribution, (c) lag-1 autocorrelation per station, (d) standardised residuals, (e) MAE by observed-pH decile, (f) absolute error per station and test day.}
+\label{fig:diag}
+\end{figure*}
+
+\subsection{Feature Importance}
+\label{sec:results-features}
+Table~\ref{tab:fi} and Fig.~\ref{fig:fi} show feature importance.
+\begin{itemize}
+\item \textbf{Same top two as the paper:} the column labelled ``DO\_max'' is the most important feature in both the RF and the ensemble analyses (16.5\% and 47.4\%; paper 22.1\% and 29.4\%), followed by ``cond\_mean''.
+\item \textbf{Interactions:} we find more pairs above 0.10 (27 of 55, against the paper's 15). The paper describes its interaction measure only loosely, so this comparison is approximate.
+\item \textbf{Interpretation:} the paper reads the top result as evidence that oxygen dynamics drive pH through photosynthesis. Given Section~\ref{sec:labels}, ``DO\_max'' most likely contains pH minimum, so the result more plausibly means that the daily median pH is predicted mainly from the daily minimum and maximum pH. The numbers reproduce, but the physical interpretation is not supported.
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Feature importance (labels as stored in the file): RF out-of-bag permutation importance, ensemble permutation importance on the test set, and correlation $r$ with pH.}
+\label{tab:fi}
+\centering\footnotesize
+\gentable{feature_importance}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig8_feature_importance.png}
+\caption{Feature importance (paper Fig.~8): (a) RF out-of-bag permutation importance, (b,f) feature--pH correlation, (c) partial dependence of the ensemble, (d) ensemble permutation importance, (e) interaction strength.}
+\label{fig:fi}
+\end{figure*}
+
+\subsection{Ablation and Weight Sensitivity}
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} show the ablation. Both implementations agree that the full ensemble beats every reduced configuration, but they disagree on which member matters most:
+\begin{itemize}
+\item \textbf{Paper:} removing RF hurts most ($+4.43\%$) and removing SVR slightly helps ($-0.88\%$).
+\item \textbf{Ours:} removing SVR hurts most ($+2.76\%$, 95\% CI $+2.11$ to $+3.45\%$) and removing RF hurts least ($+0.94\%$, CI $+0.11$ to $+1.75\%$). The intervals do not overlap.
+\end{itemize}
+
+The weight-sensitivity grid shows that 99.2\% of all weight combinations give a test MAE below 0.0065. The best grid point (SVR 0.48, GPR 0.28, RF 0.24) improves on our CV weights by only 0.00001, so, as in the paper, the exact weights barely matter.
+
+\begin{table}[!t]
+\caption{Ablation: test MAE and change vs.\ the full ensemble when base learners are removed (weights recomputed from CV MAE); 95\% CIs from a 2000-draw block bootstrap.}
+\label{tab:ablation}
+\centering\footnotesize
+\gentable{ablation}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig9_ablation.png}
+\caption{Ablation (paper Fig.~9): (a) test MAE per configuration, ours (bars) vs.\ paper (diamonds), (b,c) change vs.\ the full ensemble, (d) weight-sensitivity surface (star: best weights; circle: our CV weights).}
+\label{fig:ablation}
+\end{figure*}
+
+\subsection{Robustness Checks}
+Because the ablation result and the SVR-vs-RF ranking contradict the paper, we tested them further (Table~\ref{tab:robust}).
+
+\textbf{SVR beats RF as a single model in every check:}
+\begin{itemize}
+\item on all four metrics;
+\item at 28 of 37 stations, and in all 9 test months;
+\item in a Diebold--Mariano test on daily errors~\cite{diebold1995comparing} with Newey--West variance~\cite{newey1987simple} ($p=2\times10^{-11}$);
+\item against an RF tuned over 18 settings by CV (best RF test MAE 0.00653 vs.\ SVR 0.00612);
+\item when training on the later period and testing on the earlier one;
+\item in 7 of 7 walk-forward windows over the whole 705 days;
+\item in 5 of 5 runs on random 80\% subsets of the training days.
+\end{itemize}
+
+\textbf{SVR remains more important than RF in the ensemble} for all six random seeds of RF and GPR, with weights from either CV scheme, in 6 of 7 walk-forward windows, and in reverse-time training.
+
+\textbf{The ranking depends on SVR quality.} When we deliberately weaken our SVR ($\gamma=0.003$) to the paper's accuracy level (MAE 0.0067), removing SVR improves the ensemble ($-1.00\%$) and removing RF hurts ($+2.38\%$). This is the pattern the paper reports. The relative importance of the base learners therefore depends on how well each is tuned. The paper's conclusion that SVR is largely redundant reflects its weaker SVR, not a general property of the ensemble.
+
+\begin{table}[!t]
+\caption{Robustness checks of the two findings that differ from the paper.}
+\label{tab:robust}
+\centering\footnotesize
+\gentable{robustness}
+\end{table}
+
+% =====================================================================
+\section{Comparison with the Original Paper}
+\label{sec:comparison}
+% =====================================================================
+Table~\ref{tab:claims} summarises, claim by claim, what our implementation reproduces. The core result reproduces: the inverse-MAE weighted ensemble of SVR, GPR and RF is the most accurate model, with small but statistically robust gains. So do the dataset statistics and the spatiotemporal error structure. The differences fall into four groups.
+
+\textbf{1) Implementation and tuning.} The paper used MATLAB, where the SVR kernel scale is chosen heuristically and GPR hyperparameters are fitted by MATLAB's own routines. Our Python SVR with $\gamma=1/d$, as the paper describes it, is markedly more accurate (MAE 0.0061 vs.\ 0.0068), and our GPR is somewhat more accurate. RF, which has few sensitive settings, matches the paper almost exactly. Because SVR is stronger, our weights and ablation differ. Weakening SVR restores the paper's pattern (Section~\ref{sec:results}).
+
+\textbf{2) Unspecified evaluation details.} The paper does not state how its CV folds were formed. Shuffled folds bring our CV errors close to the paper's and reproduce its weight ranking, whereas contiguous-day folds do not. Shuffled CV is optimistic for time series because neighbouring, highly similar days fall on both sides of a split~\cite{bergmeir2012use,roberts2017cross}. This explains why the paper's CV errors are lower than its test errors and why RF looked strongest. The comparison models' settings are also not given. We used library defaults, which reproduce LightGBM and XGBoost but give a much stronger TabNet than reported, suggesting the paper's TabNet was poorly configured.
+
+\textbf{3) Statistical reporting.} Three reported statistics do not hold or are inconsistent:
+\begin{itemize}
+\item the KS test $p=1.0000$ (ours: $p\approx10^{-10}$);
+\item the residual SD of 0.0082, which contradicts the paper's own RMSE of 0.0113;
+\item sample-level $p$-values that ignore the strong dependence between station-days (our day-level tests confirm the conclusions with more realistic $p$-values).
+\end{itemize}
+
+\textbf{4) Data interpretation.} The dataset's feature labels appear to be partly swapped (Section~\ref{sec:labels}). The paper's headline interpretation, that dissolved oxygen is the dominant driver of pH, rests on the column that behaves like pH minimum.
+
+\begin{table*}[!t]
+\caption{Claim-by-claim comparison of the base paper with our implementation.}
+\label{tab:claims}
+\centering\footnotesize
+\begin{tabular}{@{}p{5.6cm}p{3.6cm}p{5.2cm}p{2.0cm}@{}}
+\toprule
+Claim in the paper & Paper & Ours & Status \\
+\midrule
+Data statistics, PCA and correlations & see Table~\ref{tab:prepcheck} & identical & Reproduced \\
+Train and test pH distributions identical & KS $p=1.0000$ & $D=0.043$, $p=1.25\times10^{-10}$ & Not reproduced \\
+Ensemble beats all base learners & MAE 0.0062 & MAE 0.0060 (SVR 0.0061, GPR 0.0063, RF 0.0066) & Reproduced \\
+Ensemble competitive with LightGBM/XGBoost & LightGBM higher $R^2$ & ensemble best on all metrics & Reproduced (stronger) \\
+TabNet much weaker & $R^2=0.683$ & $R^2=0.846$ & Not reproduced \\
+Ensemble gains statistically significant & Wilcoxon, $p<0.001$ & significant at sample and day level; effects small & Reproduced \\
+RF is the strongest base learner / largest weight & weight 34.27\% & SVR strongest; RF largest only with shuffled CV & Not reproduced (CV leakage) \\
+Removing RF hurts most; SVR redundant & $+4.43\%$ / $-0.88\%$ & $+0.94\%$ / $+2.76\%$; paper pattern with weakened SVR & Not reproduced (tuning) \\
+Weights robust over a broad region & qualitative & 99.2\% of grid below MAE 0.0065 & Reproduced \\
+Highest-error stations 12, 29, 33; best station 13 & --- & same stations & Reproduced \\
+Residual autocorrelation & Ljung--Box 30/37 & 30/37 & Reproduced \\
+Residual SD & 0.0082 & 0.0107 (consistent with RMSE) & Inconsistent in paper \\
+DO maximum is the most important predictor & 22.1\% (RF) & top feature (16.5\%), but column behaves like pH min & Numbers reproduced; interpretation not supported \\
+Operational software platform & presented & not built (outside Phase 1) & Not attempted \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% =====================================================================
+\section{Discussion and Conclusion}
+\label{sec:discussion}
+% =====================================================================
+
+\subsection{What Worked}
+\begin{itemize}
+\item The paper's description was detailed enough to reimplement every component, and the public dataset allowed a direct comparison on identical data.
+\item RF, LightGBM, XGBoost, the data statistics and the station- and day-level error patterns reproduce almost exactly.
+\item The main claim, that the weighted ensemble is the most accurate model, holds and is statistically robust.
+\end{itemize}
+
+\subsection{What Did Not Work and Implementation Challenges}
+\begin{itemize}
+\item \textbf{GPR:} MATLAB's Subset of Regressors approximation has no scikit-learn equivalent, so we derived and implemented it ourselves.
+\item \textbf{Missing details:} several choices that strongly affect the results are not reported: how the CV folds were formed, the comparison-model settings and the exact SVR kernel scale. We resolved them with documented, conservative choices and sensitivity checks.
+\item \textbf{Normalised data:} the dataset is already normalised without its original ranges, so errors cannot be stated in pH units.
+\item \textbf{Two figures not reproducible:} the paper's interaction measure and its quantile-regression panel are described too vaguely to match exactly.
+\item \textbf{Feature labels:} the suspicious labels could not be confirmed against the raw USGS records within this phase.
+\end{itemize}
+
+\subsection{Limitations}
+\begin{itemize}
+\item One dataset and one fixed split; the walk-forward and reverse-time checks only partly address this.
+\item Comparison models use default settings.
+\item The label analysis is statistical evidence rather than confirmation from source data.
+\item The software platform was not reproduced.
+\end{itemize}
+
+\subsection{Directions for Phase 2}
+Phase~1 suggests several research opportunities:
+\begin{itemize}
+\item \textbf{Stronger baselines.} A naive persistence forecast (each station's pH from the previous day) already reaches a test MAE of 0.00689, close to the paper's SVR (0.0068). Our ensemble (0.0060) improves on it by about 13\%. Explicit temporal features (lagged pH, rolling statistics) are an obvious extension.
+\item \textbf{Spatial dependence.} The dataset was built for spatial auto-regressive models~\cite{zhao2019spatial}, and the stations form three connected river networks, which the paper ignores. Graph-based or neighbourhood features could exploit this.
+\item \textbf{Leakage-free evaluation.} A systematic comparison of shuffled vs.\ time-blocked validation for model selection and ensemble weighting.
+\item \textbf{Data correctness.} Verifying the feature labels against raw USGS records, and recovering physical units.
+\item \textbf{Uncertainty.} GPR's predictive variance and base-learner disagreement could provide calibrated prediction intervals.
+\end{itemize}
+
+\subsection{Conclusion}
+We reimplemented the base paper's ensemble learning framework for pH prediction on the same public dataset and split. The central claim is confirmed: the inverse-MAE weighted ensemble of SVR, GPR and RF is the most accurate model (MAE 0.0060, $R^2$ 0.866), and its small advantage is statistically robust. Several secondary claims do not reproduce: which base learner is strongest, the ablation conclusion, TabNet's weakness and the identical train/test distributions. Our robustness checks trace these to implementation and tuning differences, a shuffled cross-validation that leaks information between neighbouring days, inconsistent reported statistics and apparently swapped feature labels. These findings define the starting point for our Phase~2 contribution.
+
+\section*{Code Availability}
+All code, configuration, results and the scripts that generate the tables and figures in this report are available at \url{https://github.com/muhammadkaif654/water-quality-satellite-ml}~\cite{ourrepo}. The base paper's authors provide MATLAB code separately~\cite{chen2026code}. We did not use it; our implementation was written independently from the paper's description.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

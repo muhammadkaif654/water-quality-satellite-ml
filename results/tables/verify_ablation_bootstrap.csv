@@ -1,0 +1,4 @@
+configuration,delta_pct,ci_low,ci_high
+Without RF,0.9359,0.1109,1.7486
+Without GPR,1.0878,0.4163,1.7520
+Without SVR,2.7561,2.1140,3.4482

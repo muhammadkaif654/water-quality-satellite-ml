@@ -1,0 +1,94 @@
+Robustness checks (src/verify.py)
+
+Finding A: removing SVR hurts the ensemble most (paper: removing RF hurts most)
+
+A1. Block bootstrap (2000 draws, 5-day blocks), % MAE change vs full ensemble:
+configuration  delta_pct  ci_low  ci_high
+   Without RF       0.94    0.11     1.75
+  Without GPR       1.09    0.42     1.75
+  Without SVR       2.76    2.11     3.45
+    'Without SVR' worse than 'Without RF' in 99.7% of draws
+    Without SVR vs Without RF: day-level Wilcoxon p = 5.1e-05, Without SVR worse on 60% of days
+    Without SVR vs Without GPR: day-level Wilcoxon p = 2.3e-06, Without SVR worse on 62% of days
+    Without RF vs Full: day-level Wilcoxon p = 0.0014, Without RF worse on 57% of days
+    Without SVR vs Full: day-level Wilcoxon p = 2.1e-22, Without SVR worse on 77% of days
+
+A2. Ablation with weights from each CV scheme:
+    contiguous_days (weights SVR 34.8%, GPR 33.2%, RF 32.1%): Without SVR +2.76%, Without GPR +1.09%, Without RF +0.94%
+    shuffled (weights SVR 33.7%, GPR 30.9%, RF 35.3%): Without SVR +2.92%, Without GPR +1.21%, Without RF +0.80%
+
+A3. Six seeds for RF and GPR (SVR is deterministic):
+ seed  RF_mae  GPR_mae  Without SVR  Without GPR  Without RF largest_drop
+    0 0.00659  0.00642      3.48162      0.44402     1.08605  Without SVR
+    1 0.00663  0.00618      2.21328      1.54110     1.28858  Without SVR
+    2 0.00661  0.00615      2.13970      1.72238     0.95265  Without SVR
+    3 0.00659  0.00617      2.14004      1.51385     1.05822  Without SVR
+    4 0.00662  0.00615      2.31172      1.77152     0.86952  Without SVR
+   42 0.00660  0.00626      2.75613      1.08782     0.93587  Without SVR
+
+A4. SVR quality vs ablation (paper weights; paper SVR MAE 0.0068, paper: without SVR -0.88%, without RF +4.43%):
+ gamma  epsilon  SVR_mae  Without SVR  Without GPR  Without RF largest_drop
+  auto      0.1  0.00612      2.79782      1.19533     0.85084  Without SVR
+  auto      0.3  0.00604      2.39435      1.04950     0.73134  Without SVR
+  auto      0.5  0.00729     -0.52961      4.68267     3.20555  Without GPR
+  0.01      0.1  0.00627      0.61899      1.15705     1.68146   Without RF
+  0.01      0.3  0.00634      0.05240      1.27623     1.92523   Without RF
+  0.01      0.5  0.00723     -1.81405      3.64414     3.77120   Without RF
+ 0.003      0.1  0.00666     -1.00360      2.37295     2.38375   Without RF
+ 0.003      0.3  0.00668     -1.21288      2.49071     2.44799  Without GPR
+ 0.003      0.5  0.00793     -3.39590      5.88069     4.60014  Without GPR
+
+Finding B: SVR is a better standalone model than RF
+
+B1. Test metrics:
+         MAE     RMSE       R2     MAPE
+SVR  0.00612  0.01106  0.85896  0.90896
+RF   0.00660  0.01157  0.84550  0.98021
+
+B2. Wins:
+    stations: SVR better at 28/37 (sign test p = 0.0026); RF better at stations [5, 9, 11, 13, 14, 24, 25, 26, 30]
+    months (>= 7 test days): SVR better in 9/9
+    samples: SVR error smaller in 52.3%, RF smaller in 47.7%
+
+B3. Diebold-Mariano (daily MAE, 282 days, HAC lag 6): DM = -6.70, p = 2e-11; SVR better on 68% of days
+
+B4. RF tuned over 18 settings by contiguous-day CV:
+                       cv_mae  test_mae
+SVR (paper settings)  0.00644   0.00612
+RF n500 f6 l5         0.00691   0.00653
+RF n100 f6 l5         0.00693   0.00656
+RF n500 f11 l5        0.00693   0.00654
+RF n500 f4 l5         0.00696   0.00656
+RF n100 f11 l5        0.00696   0.00655
+    SVR CV rank: 1 of 19
+    best-CV RF (RF n500 f6 l5): test MAE 0.00653; best RF on the test set (oracle): 0.00653; SVR: 0.00612
+
+B5a. Reverse time (train on the later 282 days, test on the earlier 423):
+    SVR MAE 0.00635, GPR MAE 0.00644, RF MAE 0.00716
+    equal-weight ablation: Without SVR +1.63%, Without GPR +2.41%, Without RF +1.35%
+
+B5b. Walk-forward (7 windows of 60 days, equal-weight ablation):
+ train_days test_days  SVR_mae  GPR_mae  RF_mae  without_SVR_pct  without_RF_pct  without_GPR_pct
+        300   300-359  0.00651  0.00671 0.00720          3.80392         1.11769          2.54673
+        360   360-419  0.00677  0.00680 0.00779          1.88434        -0.20963          3.29332
+        420   420-479  0.00640  0.00678 0.00690          3.00289         1.57500         -0.33999
+        480   480-539  0.00661  0.00662 0.00693          2.34107         0.60393          1.18131
+        540   540-599  0.00590  0.00604 0.00649          2.20676         0.45064          1.49577
+        600   600-659  0.00557  0.00583 0.00604          3.01599         0.55417          0.26137
+        645   645-704  0.00524  0.00588 0.00558          2.96854         3.29319         -1.05530
+    SVR beats RF in 7/7 windows; removing SVR hurts more than removing RF in 6/7
+
+B6. Five runs on a random 80% of training days:
+ run  SVR_mae  RF_mae
+   0  0.00609 0.00665
+   1  0.00611 0.00663
+   2  0.00615 0.00659
+   3  0.00614 0.00664
+   4  0.00609 0.00664
+    SVR better in 5/5
+
+B7. CV MAE, contiguous-day vs shuffled folds (shuffled folds let neighbouring days leak):
+    SVR: 0.00644 -> 0.00582 (-9.5%)
+    GPR: 0.00675 -> 0.00636 (-5.8%)
+    RF: 0.00698 -> 0.00556 (-20.3%)
+    real future test MAE: SVR 0.00612, RF 0.00660

@@ -1,0 +1,15 @@
+\begin{tabular}{@{}p{3.3cm}p{4.9cm}@{}}
+\toprule
+Check & Result \\
+\midrule
+Seeds for RF and GPR (6) & Removing SVR hurts most in 6/6 runs \\
+Weights from shuffled CV & Without SVR $+2.92$\%, without RF $+0.80$\% \\
+SVR weakened ($\gamma=0.003$) & SVR MAE 0.0067; without SVR $-1.00$\%, without RF $+2.38$\% \\
+Wins per station & SVR better at 28/37 stations \\
+Diebold--Mariano (daily MAE) & DM $=-6.70$, $p=2\times10^{-11}$ \\
+Tuned RF (18 settings, CV) & Best RF test MAE 0.00653 vs SVR 0.00612 \\
+Reverse time (train late, test early) & SVR 0.00635, GPR 0.00644, RF 0.00716 \\
+Walk-forward (7 windows of 60 days) & SVR beats RF in 7/7; removing SVR hurts more in 6/7 \\
+80\% training subsets (5 runs) & SVR better in 5/5 \\
+\bottomrule
+\end{tabular}

@@ -84,7 +84,19 @@ python -m src.train_base   # 2. train SVR, GPR and RF; test metrics next to the 
 python -m src.train_ensemble  # 3. 5-fold CV weights, weighted ensemble, LightGBM, XGBoost, TabNet (full Table 1)
 python -m src.evaluate     # 4. bootstrap confidence intervals, Wilcoxon tests (Table 2), Figs 4d-f and 10
 python -m src.analyze      # 5. spatiotemporal errors, residual diagnostics, feature importance, ablation (Figs 6-9)
+python -m src.verify       # robustness checks for our findings that differ from the paper (~10 min)
+python -m src.make_report  # 6. LaTeX tables + figures for the Phase 1 report -> report/phase1/, report/phase1_overleaf.zip
 ```
+
+### Phase 1 report
+
+The report source is in [`report/phase1/`](report/phase1/), in IEEE conference format with a cover page:
+- `main.tex`: the report text;
+- `references.bib`: the bibliography;
+- `tables/`: generated from `results/tables` by `src/make_report.py`, so no numbers are typed by hand;
+- `figures/`: copied from `results/figures`.
+
+To compile it, upload `report/phase1_overleaf.zip` to Overleaf (New Project → Upload Project), fill in the cover-page placeholders at the top of `main.tex`, and compile with pdfLaTeX + BibTeX.
 
 Step 4 (`src/evaluate.py`) uses the saved predictions only, so it runs in seconds. The bootstrap resamples blocks of 5 consecutive test days (all 37 stations together), keeping the time dependence the paper's block bootstrap is meant to preserve. Wilcoxon tests compare paired absolute errors with a Bonferroni correction. Because errors within a day are correlated, a day-level version of the test is also saved as a check.
 
@@ -93,6 +105,16 @@ Step 5 (`src/analyze.py`) loads the models saved in step 2 (`results/models/`, n
 - ensemble permutation importance on the test set, partial dependence and conditional-correlation interactions;
 - per-station and daily errors with autocorrelation tests (lag-1 ACF, Durbin-Watson, Ljung-Box);
 - the ablation study, with weights recomputed from CV MAE, and a weight-sensitivity grid.
+
+`src/verify.py` stress-tests two results that differ from the paper: removing SVR (not RF) hurts the ensemble most, and SVR beats RF as a single model. The checks are:
+- block-bootstrap CIs and day-level tests for the ablation;
+- both CV weighting schemes, and six random seeds;
+- SVR weakened to the paper's accuracy level, which reproduces the paper's ablation pattern;
+- per-station and per-month wins, and a Diebold-Mariano test;
+- RF tuned over 18 settings;
+- reverse-time training, walk-forward windows over all 705 days, and 80 % training subsets.
+
+Results go to `results/tables/verify_*.csv` and `verify_summary.txt`.
 
 Step 3 (`src/ensemble.py`, `src/train_ensemble.py`) needs step 2's saved predictions. The paper does not say how its 5 CV folds are formed; we split the training days into 5 contiguous blocks, so neighbouring days never leak between folds (`ensemble.cv_split` in the config). The script also reruns CV with shuffled folds and saves both (`results/tables/cv_split_comparison.csv`). LightGBM, XGBoost and TabNet use library defaults because the paper gives no settings. TabNet runs on the CPU (PyTorch) and uses the last 20 % of training days for early stopping.
 
