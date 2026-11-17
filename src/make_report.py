@@ -16,7 +16,6 @@ Run from the repository root:
 """
 from __future__ import annotations
 
-import importlib
 import importlib.metadata as md
 import platform
 import shutil
@@ -131,17 +130,16 @@ def table_hyperparameters(cfg):
 
 
 def table_environment():
-    libs = ["numpy", "scipy", "pandas", "sklearn", "lightgbm", "xgboost", "torch", "matplotlib"]
+    # read versions from package metadata, so a library that cannot be loaded
+    # (e.g. a DLL blocked by Windows) is still reported correctly
+    libs = ["numpy", "scipy", "pandas", "scikit-learn", "lightgbm", "xgboost", "torch", "matplotlib",
+            "pytorch-tabnet"]
     vers = []
     for lib in libs:
         try:
-            vers.append(f"{lib.replace('sklearn', 'scikit-learn')} {importlib.import_module(lib).__version__}")
-        except Exception:  # noqa: BLE001
+            vers.append(f"{lib} {md.version(lib)}" + (" (CPU)" if lib == "torch" else ""))
+        except md.PackageNotFoundError:
             vers.append(f"{lib} (not installed)")
-    try:
-        vers.append(f"pytorch-tabnet {md.version('pytorch-tabnet')}")
-    except md.PackageNotFoundError:
-        pass
     rows = [
         f"Language & Python {platform.python_version()}",
         "Libraries & " + ", ".join(v.replace("+cpu", " (CPU)") for v in vers),
