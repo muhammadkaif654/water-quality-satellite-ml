@@ -1,0 +1,32 @@
+protocol,label,split,horizon,n_features,model,MAE_mean,MAE_sd,RMSE_mean,RMSE_sd,R2_mean,R2_sd,MAE_vs_A1_pct
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,SVR,0.006119,,0.011056,,0.858966,,2.467537
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,GPR,0.006257,,0.010874,,0.863573,,4.787998
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,RF,0.006596,,0.011572,,0.845496,,10.457650
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,Ensemble,0.005971,,0.010783,,0.865828,,0.000000
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,LightGBM,0.006321,,0.011036,,0.859459,,5.862035
+A2,Same as A1 but random split,random,0,11,SVR,0.005747,0.000076,0.010467,0.000288,0.873634,0.005373,-3.760526
+A2,Same as A1 but random split,random,0,11,GPR,0.006384,0.000182,0.010860,0.000098,0.863979,0.003060,6.909489
+A2,Same as A1 but random split,random,0,11,RF,0.005622,0.000116,0.010107,0.000380,0.882152,0.007463,-5.857276
+A2,Same as A1 but random split,random,0,11,Ensemble,0.005625,0.000050,0.010134,0.000282,0.881545,0.005238,-5.794623
+A2,Same as A1 but random split,random,0,11,LightGBM,0.005797,0.000077,0.009988,0.000302,0.884944,0.005433,-2.926521
+A3,"'No pH' by file labels (hidden pH min kept), random split",random,0,9,SVR,0.005846,0.000090,0.010559,0.000306,0.871400,0.005925,-2.094315
+A3,"'No pH' by file labels (hidden pH min kept), random split",random,0,9,GPR,0.006713,0.000841,0.012052,0.002032,0.829124,0.060222,12.429183
+A3,"'No pH' by file labels (hidden pH min kept), random split",random,0,9,RF,0.005735,0.000095,0.010281,0.000304,0.878100,0.005708,-3.962179
+A3,"'No pH' by file labels (hidden pH min kept), random split",random,0,9,Ensemble,0.005805,0.000133,0.010475,0.000196,0.873451,0.004010,-2.781122
+A3,"'No pH' by file labels (hidden pH min kept), random split",random,0,9,LightGBM,0.005864,0.000089,0.010090,0.000168,0.882597,0.002366,-1.795852
+A4,"'No pH' by file labels (hidden pH min kept), time split",time,0,9,SVR,0.006117,,0.011057,,0.858941,,2.440214
+A4,"'No pH' by file labels (hidden pH min kept), time split",time,0,9,GPR,0.006280,,0.011051,,0.859083,,5.168983
+A4,"'No pH' by file labels (hidden pH min kept), time split",time,0,9,RF,0.006711,,0.011651,,0.843372,,12.392783
+A4,"'No pH' by file labels (hidden pH min kept), time split",time,0,9,Ensemble,0.006083,,0.010925,,0.862271,,1.865576
+A4,"'No pH' by file labels (hidden pH min kept), time split",time,0,9,LightGBM,0.006359,,0.011019,,0.859899,,6.489577
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,SVR,0.014543,,0.020114,,0.533177,,143.548100
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,GPR,0.014602,,0.020183,,0.529954,,144.544044
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,RF,0.013166,,0.018568,,0.602162,,120.487845
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,Ensemble,0.013406,,0.018740,,0.594776,,124.512627
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,LightGBM,0.013072,,0.018427,,0.608193,,118.919695
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,SVR,0.008271,,0.014101,,0.770575,,38.517646
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,GPR,0.008259,,0.013951,,0.775434,,38.317358
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,RF,0.008598,,0.014372,,0.761675,,43.985145
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,Ensemble,0.008094,,0.013867,,0.778109,,35.555708
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,LightGBM,0.008288,,0.013968,,0.774876,,38.795217
+A6,"Reference: persistence, pH(t+1) = pH(t)",time,1,0,Persistence,0.006886,,,,,,15.323951
