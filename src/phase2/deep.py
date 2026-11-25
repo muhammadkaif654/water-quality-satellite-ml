@@ -7,6 +7,9 @@ Models (all map a window x of shape (batch, lookback, stations, channels) to (ba
                    convolution over a fixed graph and a learned (adaptive) graph   (time + space)
     GraphWaveNet with use_graph=False is the same network without any graph layer:
     the ablation that isolates what the station graph adds (research question 3).
+    Graph variants (build_model names): GraphWaveNet = water-system groups + learned graph,
+    GraphWaveNet-adaptive-only = learned graph only, GraphWaveNet-basin = basin-aware distance graph
+    (USGS coordinates and river basins) + learned graph, GraphWaveNet-basin-fixed = basin graph only.
 
 Forecasting (h >= 1) predicts the CHANGE from the last observed pH (residual target);
 the soft sensor (h = 0) predicts pH directly and never sees pH.
@@ -32,25 +35,37 @@ def group_adjacency(groups: np.ndarray) -> np.ndarray:
     return A
 
 
-def distance_adjacency(lat: np.ndarray, lon: np.ndarray, groups: np.ndarray | None = None,
-                       k: int = 5) -> np.ndarray:
-    """Gaussian-kernel graph on great-circle distance, keeping each station's k nearest neighbours.
-
-    If groups are given, edges between different water systems are removed.
-    """
+def great_circle_km(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     lat, lon = np.radians(lat), np.radians(lon)
     dlat, dlon = lat[:, None] - lat[None, :], lon[:, None] - lon[None, :]
     a = np.sin(dlat / 2) ** 2 + np.cos(lat[:, None]) * np.cos(lat[None, :]) * np.sin(dlon / 2) ** 2
-    D = 2 * 6371.0 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))            # km
-    sigma = np.std(D[np.triu_indices_from(D, 1)])
-    W = np.exp(-(D / sigma) ** 2)
+    return 2 * 6371.0 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+
+
+def distance_adjacency(lat: np.ndarray, lon: np.ndarray, basins: np.ndarray | None = None,
+                       k: int = 5) -> np.ndarray:
+    """Basin-aware distance graph.
+
+    Each station is linked to its k nearest stations IN THE SAME RIVER BASIN (all stations if basins is
+    None), with Gaussian weights exp(-(d / sigma)^2) on great-circle distance d in km; sigma is the median
+    distance to the k-th neighbour. Edges are symmetric. A station alone in its basin has no edges
+    (the adaptive graph of Graph WaveNet can still connect it).
+    """
+    D = great_circle_km(lat, lon)
+    same = np.ones_like(D, bool) if basins is None else (basins[:, None] == basins[None, :])
+    np.fill_diagonal(same, False)
+    Dm = np.where(same, D, np.inf)
+    order = np.argsort(Dm, axis=1)
+    keep = np.zeros_like(D, dtype=bool)
+    kth = []
+    for i in range(len(D)):
+        nb = [j for j in order[i, :k] if np.isfinite(Dm[i, j])]
+        keep[i, nb] = True
+        if nb:
+            kth.append(D[i, nb[-1]])
+    sigma = float(np.median(kth)) if kth else 1.0
+    W = np.where(keep | keep.T, np.exp(-(D / sigma) ** 2), 0.0)
     np.fill_diagonal(W, 0.0)
-    keep = np.zeros_like(W, dtype=bool)
-    for i in range(len(W)):
-        keep[i, np.argsort(-W[i])[:k]] = True
-    W = np.where(keep | keep.T, W, 0.0)
-    if groups is not None:
-        W = W * (groups[:, None] == groups[None, :])
     return W.astype(np.float32)
 
 
@@ -206,8 +221,10 @@ def build_model(name: str, n_in: int, n_nodes: int, supports=None, **kw) -> nn.M
         return LSTMModel(n_in, n_nodes, **kw)
     if name == "TCN":
         return TCNModel(n_in, n_nodes, **kw)
-    if name == "GraphWaveNet":
+    if name in ("GraphWaveNet", "GraphWaveNet-basin"):          # fixed graph + learned graph
         return GraphWaveNet(n_in, n_nodes, supports=supports, **kw)
+    if name == "GraphWaveNet-basin-fixed":                       # fixed basin graph only, nothing learned
+        return GraphWaveNet(n_in, n_nodes, supports=supports, adaptive=False, **kw)
     if name == "GraphWaveNet-adaptive-only":
         return GraphWaveNet(n_in, n_nodes, supports=None, adaptive=True, **kw)
     if name == "GraphWaveNet-no-graph":

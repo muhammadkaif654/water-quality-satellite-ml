@@ -5,7 +5,9 @@ Kaggle notebooks (notebooks/phase2/*.ipynb embed it with %%writefile).
 
 Shapes
     X: (705 days, 37 stations, 11 features), file column order, already 0-1 scaled
-    y: (705 days, 37 stations), daily median pH (0-1 scaled)
+    y: (705 days, 37 stations), the target: daily MAXIMUM pH of the same day (0-1 scaled; the file's
+       README calls it the daily median, but the USGS records show it is the maximum)
+Station k = the k-th USGS site number in text order (the file's location_ids list is misaligned; see load_cube).
 
 Tasks
     forecast (h >= 1): predict y[t + h] from everything observed up to day t,
@@ -34,10 +36,13 @@ N_TRAIN_DAYS = 423
 
 FILE_NAMES = ["cond_max", "pH_max", "pH_min", "cond_min", "cond_mean",
               "DO_max", "DO_mean", "DO_min", "temp_mean", "temp_min", "temp_max"]
-# Corrected meaning of each file column (see configs/phase2.yaml for the evidence).
-CORRECTED_NAMES = ["cond_max", "pH_max", "cond_mean", "cond_min", "DO_max",
-                   "pH_min", "DO_mean", "DO_min", "temp_mean", "temp_min", "temp_max"]
-PH_COLS = [1, 5]                                    # true pH max and true pH min
+# True meaning of each file column, verified against the original USGS daily records
+# (r = 0.995-1.000 on the same day; python -m src.phase2.verify_labels).
+CORRECTED_NAMES = ["cond_max", "pH_min", "cond_min", "cond_mean", "DO_max",
+                   "pH_median", "DO_mean", "DO_min", "temp_mean", "temp_min", "temp_max"]
+# The target (README: "pH median") is the daily MAXIMUM pH of the same day (r = 0.996).
+TARGET_NAME = "pH_max"
+PH_COLS = [1, 5]                                    # true pH minimum and true pH median
 NON_PH_COLS = [c for c in range(11) if c not in PH_COLS]
 # Columns a reader trusting the FILE labels would treat as "no pH" (used by Kenawy et al. 2026):
 FILE_LABEL_NON_PH_COLS = [c for c, n in enumerate(FILE_NAMES) if not n.startswith("pH")]
@@ -62,22 +67,37 @@ class Cube:
         return self.X.shape[1]
 
 
-def load_cube(path: str) -> Cube:
+def usgs_site_number(station_id: int) -> str:
+    """USGS site number with its leading zero (e.g. 2336120 -> 02336120, 219897945 -> 0219897945)."""
+    return "0" + str(int(station_id))
+
+
+def load_cube(path: str, station_order: str = "verified") -> Cube:
+    """Load UCI 733 as (days, stations, features).
+
+    station_order="verified" (default): station k of the data arrays is the k-th USGS site number in TEXT
+    order (e.g. "021989715" < "02203603"). The file's location_ids (and location_group) are listed in NUMERIC
+    order, which attaches the wrong station to 34 of the 37 data rows. Verified against the USGS records:
+    with the text order every station's temperature, dissolved oxygen and conductance match with
+    r = 0.99-1.00 (python -m src.phase2.verify_labels).
+    station_order="file": keep the file's (misaligned) location_ids and location_group, e.g. to reproduce
+    published setups.
+    """
     mat = sio.loadmat(path)
     X = np.concatenate([np.stack([np.asarray(c, float) for c in mat[k].ravel()]) for k in ("X_tr", "X_te")])
     y = np.concatenate([np.asarray(mat["Y_tr"], float), np.asarray(mat["Y_te"], float)], axis=1).T
     ids = mat["location_ids"].ravel().astype(np.int64)
     groups = np.zeros(len(ids), dtype=int)
     for g, members in enumerate(mat["location_group"].ravel(), start=1):
-        groups[np.asarray(members).ravel().astype(int) - 1] = g
+        groups[np.asarray(members).ravel().astype(int) - 1] = g        # indices refer to location_ids order
+    if station_order == "verified":
+        order = sorted(range(len(ids)), key=lambda i: usgs_site_number(ids[i]))
+        ids, groups = ids[order], groups[order]
+    elif station_order != "file":
+        raise ValueError(station_order)
     dates = pd.DatetimeIndex([FIRST_DAY + timedelta(days=d) for d in range(X.shape[0])])
     assert X.shape == (705, 37, 11) and y.shape == (705, 37), (X.shape, y.shape)
     return Cube(X, y, ids, groups, dates)
-
-
-def usgs_site_number(station_id: int) -> str:
-    """USGS site numbers are at least 8 digits with a leading zero (e.g. 2336120 -> 02336120)."""
-    return str(station_id).zfill(8) if len(str(station_id)) < 8 else "0" + str(station_id)
 
 
 # ------------------------------------------------------------------ tabular samples

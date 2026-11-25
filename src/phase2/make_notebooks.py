@@ -7,7 +7,10 @@ code that runs on Kaggle is exactly the code in this repository. Re-run after ed
 """
 from __future__ import annotations
 
+import json
+
 import nbformat as nbf
+import pandas as pd
 
 from src.utils import ROOT
 
@@ -42,14 +45,69 @@ archive = shutil.make_archive("/kaggle/working/{name}" if os.path.isdir("/kaggle
 print("Download this file from the Output panel:", archive)'''
 
 
+def _station_csv() -> str:
+    """The 37 stations (dataset order) with coordinates and river basin, from data/station_coords.csv."""
+    st = pd.read_csv(ROOT / "data" / "station_coords.csv", dtype={"basin": str})
+    return st[["station_index", "station_id", "lat", "lon", "basin"]].to_csv(index=False, float_format="%.6f")
+
+
+def _gwn_config() -> dict:
+    """Graph WaveNet's settings chosen by the tuner in Kaggle run 1 (reused unchanged for the basin graph)."""
+    f = ROOT / "results" / "phase2" / "kaggle" / "deep" / "deep_best_configs.json"
+    return json.load(open(f))["GraphWaveNet"] if f.exists() else {"lr": 1e-3, "lookback": 30, "size": "base"}
+
+
+def model_code(variant: str) -> str:
+    if variant == "basin":
+        return ('TUNE = False                   # no tuning: reuse Graph WaveNet\'s settings from notebook 1\n'
+                'MODELS = ["GraphWaveNet-basin", "GraphWaveNet-basin-fixed"]\n'
+                f'DEFAULT = {_gwn_config()!r}')
+    return ('TUNE = True                    # small validation-only search per model on the 1-day task\n'
+            'MODELS = ["LSTM", "TCN", "GraphWaveNet", "GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph"]\n'
+            'DEFAULT = {"lr": 1e-3, "lookback": 30, "size": "base"}')
+
+
+def graph_code(variant: str) -> str:
+    if variant == "basin":
+        return ('# Basin-aware distance graph: each station\'s 5 nearest stations IN THE SAME RIVER BASIN\n'
+                '# (USGS coordinates and hydrologic units; see src/phase2/graph.py and data/station_coords.csv).\n'
+                'import io\n'
+                'STATIONS = pd.read_csv(io.StringIO("""' + _station_csv() + '"""), dtype={"basin": str})\n'
+                'assert (STATIONS["station_id"].to_numpy() == cube.station_ids).all(), "station order differs"\n'
+                'A = distance_adjacency(STATIONS["lat"].to_numpy(), STATIONS["lon"].to_numpy(),\n'
+                '                       STATIONS["basin"].to_numpy(), k=5)\n'
+                'GRAPH = "basin-aware distance graph"')
+    return ('# Physical graph: stations in the same water system (the dataset\'s location_group).\n'
+            'A = group_adjacency(cube.groups)\n'
+            'GRAPH = "water-system groups"')
+
+
+ZIP_NAME = {"main": "phase2_deep_results", "basin": "phase2_basin_graph_results"}
+
+BASIN_INTRO = r"""# Phase 2, notebook 3: Graph WaveNet with a real river-basin graph (Group 31)
+
+Notebook 1 gave Graph WaveNet a graph linking every station in the same "water system" of the dataset.
+Almost half of those links join stations in **different river basins**, where water cannot flow between them.
+This notebook builds the graph from the **real USGS station locations and river basins**: each station is linked
+to its 5 nearest stations in the same basin, weighted by distance.
+
+It trains two models with exactly the settings Graph WaveNet used in notebook 1 (no new tuning):
+* **GraphWaveNet-basin**: basin graph + learned (adaptive) graph;
+* **GraphWaveNet-basin-fixed**: basin graph only (is physical knowledge alone enough?).
+
+**Before you run:** Accelerator **GPU T4 x2**; Add Input > the dataset with `water_dataset.mat`; Internet not needed.
+Test with `QUICK = True` first. Expected GPU time: about 20 to 30 minutes. Then download
+`phase2_basin_graph_results.zip` from Output > `/kaggle/working` **before** stopping the session."""
+
+
 def writefile(name: str, path) -> nbf.NotebookNode:
     return nbf.v4.new_code_cell(f"%%writefile {name}\n" + path.read_text(encoding="utf-8"))
 
 
-def deep_notebook() -> nbf.NotebookNode:
+def deep_notebook(variant: str = "main") -> nbf.NotebookNode:
     nb = nbf.v4.new_notebook()
     c = nb.cells
-    c.append(nbf.v4.new_markdown_cell(r"""# Phase 2, notebook 1: deep and graph models for pH (Group 31)
+    c.append(nbf.v4.new_markdown_cell(BASIN_INTRO if variant == "basin" else r"""# Phase 2, notebook 1: deep and graph models for pH (Group 31)
 
 Trains **LSTM, TCN and Graph WaveNet** (plus two Graph WaveNet ablations) for
 
@@ -79,33 +137,23 @@ from p2_deep import (build_model, group_adjacency, distance_adjacency, transitio
                      prepare, train, predict, set_seed)
 
 QUICK = False                  # True = 3 epochs per run, only to test that everything works
-TUNE = True                    # small validation-only search per model on the 1-day task
+''' + model_code(variant) + r'''
 SEEDS = [42, 43, 44]
 TASKS = {"B_h1": 1, "B_h3": 3, "B_h7": 7, "C_soft": 0}      # name -> horizon (0 = soft sensor)
-MODELS = ["LSTM", "TCN", "GraphWaveNet", "GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph"]
 SIZES = {   # "small" / "base" network widths tried by the tuner
     "LSTM": {"small": dict(hidden=32), "base": dict(hidden=64)},
     "TCN": {"small": dict(channels=32), "base": dict(channels=64)},
     "GraphWaveNet": {"small": dict(residual_ch=16, dilation_ch=16, skip_ch=64, end_ch=128),
                      "base": dict(residual_ch=32, dilation_ch=32, skip_ch=128, end_ch=256)},
 }
-for name in ("GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph"):
+for name in ("GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph", "GraphWaveNet-basin",
+             "GraphWaveNet-basin-fixed"):
     SIZES[name] = SIZES["GraphWaveNet"]
-DEFAULT = {"lr": 1e-3, "lookback": 30, "size": "base"}
 GRID = [{"lr": lr, "lookback": lb, "size": sz} for lr in (1e-3, 3e-4) for lb in (14, 30) for sz in ("small", "base")]
 EPOCHS, PATIENCE = (3, 2) if QUICK else (300, 30)
 
 cube = load_cube(DATA)
-# Physical graph: stations in the same connected water system (dataset's location_group).
-# If you attached station_coords.csv (columns station_id, lat, lon), a distance graph is used instead.
-coords = glob.glob("/kaggle/input/**/station_coords.csv", recursive=True)
-if coords:
-    cc = pd.read_csv(coords[0]).set_index("station_id").loc[cube.station_ids]
-    A = distance_adjacency(cc["lat"].to_numpy(), cc["lon"].to_numpy(), cube.groups)
-    GRAPH = "distance"
-else:
-    A = group_adjacency(cube.groups)
-    GRAPH = "water-system groups"
+''' + graph_code(variant) + r'''
 SUPPORTS = transition_supports(A)
 print("graph:", GRAPH, "| edges:", int((A > 0).sum()))'''))
     c.append(nbf.v4.new_markdown_cell("### One training run"))
@@ -180,7 +228,7 @@ summary["persistence_MAE"] = summary["task"].map(pers)
 summary["skill_vs_persistence_pct"] = 100 * (1 - summary["MAE"] / summary["persistence_MAE"])
 summary.to_csv(f"{OUT_DIR}/deep_summary.csv", index=False)
 summary.round(5)'''))
-    c.append(nbf.v4.new_code_cell(ZIP_RESULTS.replace("{name}", "phase2_deep_results")))
+    c.append(nbf.v4.new_code_cell(ZIP_RESULTS.replace("{name}", ZIP_NAME[variant])))
     return nb
 
 
@@ -253,8 +301,9 @@ pd.DataFrame(rows).round(5)'''))
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for fname, nb in [("P2_01_deep_graph_models.ipynb", deep_notebook()),
-                      ("P2_02_chronos_zero_shot.ipynb", chronos_notebook())]:
+    for fname, nb in [("P2_01_deep_graph_models.ipynb", deep_notebook("main")),
+                      ("P2_02_chronos_zero_shot.ipynb", chronos_notebook()),
+                      ("P2_03_basin_graph.ipynb", deep_notebook("basin"))]:
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
         nb.metadata["kaggle"] = {"accelerator": "gpu", "isInternetEnabled": True, "language": "python"}
         nbf.write(nb, OUT / fname)

@@ -11,11 +11,14 @@ paths:
 data:
   train_days: 423             # target days 0..422 train, 423..704 test (the dataset's own split)
   val_days: 60                # last 60 training target days: early stopping / tuning / conformal calibration
-  # Corrected feature names, in file column order. Evidence: results/tables/feature_label_check.csv
-  # file "pH_min"    (col 2) behaves like conductance -> cond_mean
-  # file "cond_mean" (col 4) behaves like dissolved oxygen -> DO_max
-  # file "DO_max"    (col 5) behaves like pH -> pH_min
-  corrected_names: [cond_max, pH_max, cond_mean, cond_min, DO_max, pH_min, DO_mean, DO_min, temp_mean, temp_min, temp_max]
+  # True feature names, in file column order, verified against the original USGS daily records
+  # (python -m src.phase2.verify_labels -> results/phase2/tables/verify_columns.csv):
+  #   file "pH_max" (col 1) = pH minimum;  "pH_min" (col 2) = conductance minimum;
+  #   "cond_min" (col 3) = conductance mean;  "cond_mean" (col 4) = DO maximum;
+  #   "DO_max" (col 5) = pH MEDIAN;  target "pH median" = pH MAXIMUM; all of the same day.
+  # Station rows follow the USGS site numbers in text order, not the file's location_ids (src/phase2/data.py).
+  corrected_names: [cond_max, pH_min, cond_min, cond_mean, DO_max, pH_median, DO_mean, DO_min, temp_mean, temp_min, temp_max]
+  target: pH_max
 
 audit:                        # Task A: how much do evaluation choices inflate accuracy?
   random_test_fraction: 0.30  # random row split used by the "shuffled" protocols

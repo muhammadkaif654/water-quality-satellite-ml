@@ -6,6 +6,7 @@ Two notebooks need a GPU. Everything else in Phase 2 (leakage audit, LightGBM/Ri
 |---|---|---|---|
 | `P2_01_deep_graph_models.ipynb` | LSTM, TCN, Graph WaveNet and two Graph WaveNet ablations, for pH 1/3/7 days ahead and the no-pH soft sensor, 3 seeds each, with a small tuning step | 1 to 2 hours | not needed |
 | `P2_02_chronos_zero_shot.ipynb` | Chronos-Bolt small and base, zero-shot (no training), with forecast quantiles | 10 to 20 minutes | **On** (installs the package and downloads the model) |
+| `P2_03_basin_graph.ipynb` | Graph WaveNet with the real river-basin graph from USGS station locations (two variants, 3 seeds, Graph WaveNet's settings from notebook 1) | 20 to 30 minutes | not needed |
 
 Both notebooks use exactly the same data split and test days as our local scripts, so their results go straight into the main comparison table.
 
@@ -42,8 +43,9 @@ Suggested split: **Kaif** runs notebook 1, **Humna** runs notebook 2, each on yo
 Unzip into these folders (create them if needed) and tell Claude, who will merge them into the Phase 2 tables and figures:
 
 ```
-results/phase2/kaggle/deep/      <- contents of phase2_deep_results.zip
-results/phase2/kaggle/chronos/   <- contents of phase2_chronos_results.zip
+results/phase2/kaggle/deep/        <- contents of phase2_deep_results.zip
+results/phase2/kaggle/chronos/     <- contents of phase2_chronos_results.zip
+results/phase2/kaggle/deep_basin/  <- contents of phase2_basin_graph_results.zip
 ```
 
 Files you will get:

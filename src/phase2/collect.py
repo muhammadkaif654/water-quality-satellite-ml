@@ -7,6 +7,7 @@ single-seed MAEs is reported as MAE_seed_sd.
 
 Inputs  results/phase2/predictions/B_h{1,3,7}.csv.gz, C_soft_sensor.csv.gz   (python -m src.phase2.baselines)
         results/phase2/kaggle/deep/deep_predictions.csv.gz                  (Kaggle notebook 1, optional)
+        results/phase2/kaggle/deep_basin/deep_predictions.csv.gz            (Kaggle notebook 3, optional)
         results/phase2/kaggle/chronos/chronos_predictions.csv.gz            (Kaggle notebook 2, optional)
 Output  results/phase2/tables/main_results.csv
 Run:    python -m src.phase2.collect
@@ -29,9 +30,9 @@ def load_task(task: str) -> tuple[pd.DataFrame, dict[str, list[float]]]:
     fname, _ = TASKS[task]
     df = pd.read_csv(OUT / "predictions" / fname)
     seed_mae: dict[str, list[float]] = {}
-    deep = OUT / "kaggle" / "deep" / "deep_predictions.csv.gz"
-    if deep.exists():
-        d = pd.read_csv(deep)
+    deep_files = sorted((OUT / "kaggle").glob("deep*/deep_predictions.csv.gz"))   # deep/, deep_basin/, ...
+    if deep_files:
+        d = pd.concat([pd.read_csv(f) for f in deep_files])
         d = d[(d["task"] == task) & (d["part"] == "test")]
         for model, g in d.groupby("model"):
             seed_mae[model] = [float(np.mean(np.abs(s["y"] - s["pred"]))) for _, s in g.groupby("seed")]
@@ -51,7 +52,9 @@ def load_task(task: str) -> tuple[pd.DataFrame, dict[str, list[float]]]:
 PAIRS = [("GraphWaveNet", "LightGBM (lags)"), ("GraphWaveNet-adaptive-only", "LightGBM (lags)"),
          ("GraphWaveNet", "GraphWaveNet-no-graph"), ("GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph"),
          ("GraphWaveNet-no-graph", "TCN"), ("GraphWaveNet", "TCN"),
-         ("Chronos (chronos-bolt-small)", "LightGBM (lags)")]
+         ("Chronos (chronos-bolt-small)", "LightGBM (lags)"),
+         ("GraphWaveNet-basin", "LightGBM (lags)"), ("GraphWaveNet-basin", "GraphWaveNet"),
+         ("GraphWaveNet-basin", "GraphWaveNet-no-graph"), ("GraphWaveNet-basin-fixed", "GraphWaveNet-no-graph")]
 
 
 def pairwise_tests() -> pd.DataFrame:

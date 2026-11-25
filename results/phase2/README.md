@@ -3,6 +3,34 @@
 All errors are test-period MAE on the dataset's normalised 0-1 pH scale (282 test days x 37 stations).
 "Skill" = how much lower the error is than the reference model, in %.
 
+## Dataset verification against the original USGS records (`python -m src.phase2.verify_labels`)
+
+We downloaded the original daily USGS records of all 37 stations (`python -m src.phase2.usgs`) and matched
+every column of UCI 733 against them. Tables: `tables/verify_columns.csv`, `tables/verify_station_order.csv`.
+
+| UCI 733 column (file label) | What it really is (same day, median r over stations) |
+|---|---|
+| col 1 "pH max" | **pH minimum** (0.996) |
+| col 2 "pH min" | specific conductance minimum (1.000) |
+| col 3 "conductance min" | specific conductance mean (1.000) |
+| col 4 "conductance mean" | dissolved oxygen maximum (1.000) |
+| col 5 "DO max" | **pH median** (0.995) |
+| target "pH median" | **pH maximum** (0.996) |
+| the other 6 columns | as labelled (1.000) |
+
+- The published task therefore predicts today's maximum pH from today's pH minimum and median. All values are
+  from the same day (the dataset README calls the task "next-day" forecasting).
+- **Station order:** the data rows follow the USGS site numbers in *text* order, but the file's `location_ids`
+  (and `location_group`) are in *numeric* order, so 34 of the 37 rows carry the wrong station ID. With the text
+  order, every station's temperature matches the USGS record with r = 1.000 (file order: median 0.984,
+  conductance only 0.18). All Phase 2 code now uses the verified order (`src/phase2/data.load_cube`).
+- **Water-system groups:** even with the right stations, 196 of the 406 links implied by `location_group` (48 %)
+  join stations in different river basins (Altamaha vs Apalachicola). `src/phase2/graph.py` builds a basin-aware
+  distance graph from the USGS coordinates and hydrologic units instead (`figures/graph_stations.png`).
+- The honest results below are unaffected: the two columns we treat as pH (1 and 5) are exactly the true pH
+  columns. Only the group-based features ("network" LightGBM, the group graph of Graph WaveNet) depend on the
+  station order; they are rerun or relabelled below.
+
 ## Task A: leakage audit (`python -m src.phase2.audit`)
 
 Same models (the base paper's SVR + GPR + RF ensemble, and LightGBM), different evaluation choices.
@@ -13,14 +41,14 @@ Table: `tables/A_leakage_audit.csv`; figure: `figures/A_leakage_audit.png`.
 | A1 Published setup (same-day pH inputs, time split) | 0.00597 | reference (reproduces Phase 1 exactly) |
 | A2 Same, random split | 0.00563 | 5.8 % lower (looks better) |
 | A3 "No pH" by the file's labels, random split (Kenawy et al. 2026 setup) | 0.00581 | 2.8 % lower |
-| A4 "No pH" by the file's labels, time split | 0.00608 | only 1.9 % higher: the hidden pH-min column still carries the answer |
+| A4 "No pH" by the file's labels, time split | 0.00608 | only 1.9 % higher: the hidden pH-median column still carries the answer |
 | A5 Truly no pH input (honest soft sensor) | 0.01341 | **125 % higher** |
 | A6 Honest next-day forecast from day-t inputs | 0.00809 | 36 % higher |
 | Persistence (pH tomorrow = pH today) | 0.00689 | **beats the published model on the honest next-day task** |
 
 Main messages:
 1. The accuracy reported on this benchmark comes from same-day pH inputs; without them the error more than doubles.
-2. Removing the columns *labelled* pH changes almost nothing (A4), because the column labelled "DO_max" is really pH min.
+2. Removing the columns *labelled* pH changes almost nothing (A4), because the column labelled "DO_max" is really the same-day pH median.
 3. Used as a real next-day forecaster, the published ensemble is 17-18 % worse than simply repeating today's pH.
 4. A random split makes results look about 3-6 % better; this effect is real but much smaller than (1).
 
@@ -35,7 +63,7 @@ Table: `tables/B_forecast_baselines.csv`; merged table: `tables/main_results.csv
 | Base-paper ensemble (day-t inputs) | 0.00814 (-18.2 %) | 0.01155 (-1.0 %) | 0.01381 (+5.5 %) |
 | Ridge with lags | 0.00698 (-1.3 %) | 0.01073 (+6.2 %) | 0.01282 (+12.3 %) |
 | **LightGBM with lags** | **0.00637 (+7.5 %)** | **0.01037 (+9.3 %)** | 0.01268 (+13.2 %) |
-| LightGBM with lags + network pH | 0.00638 (+7.3 %) | 0.01056 (+7.7 %) | **0.01260 (+13.8 %)** |
+| LightGBM with lags + network pH (verified station order) | 0.00638 (+7.4 %) | 0.01036 (+9.4 %) | **0.01261 (+13.7 %)** |
 
 (skill vs persistence in brackets; LightGBM beats persistence at every horizon, Diebold-Mariano p < 0.001)
 

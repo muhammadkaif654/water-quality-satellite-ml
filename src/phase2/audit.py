@@ -4,10 +4,12 @@ The same models (the Chen et al. 2026 ensemble of SVR, GPR and RF with inverse-C
 weights, and LightGBM with the Phase 1 settings) are trained under six protocols that
 differ only in the inputs, the target day and the split:
 
+    (Verified against USGS: the target is the same day's MAXIMUM pH, and the inputs include that day's pH
+    minimum and median; see src/phase2/verify_labels.py.)
     A1  published setup (Chen 2026): all 11 inputs, same-day target, time-ordered split
     A2  A1 with a random row split (common in the literature)
     A3  "no pH" by the FILE labels, random split (setup of Kenawy et al. 2026);
-        the file's "DO_max" column is really pH min, so pH is still an input
+        the file's "DO_max" column is really the same-day pH MEDIAN, so pH is still an input
     A4  A3 with a time-ordered split
     A5  truly no pH input (corrected labels), time-ordered: an honest soft sensor
     A6  all 11 inputs of day t, target = pH of day t+1, time-ordered: an honest next-day forecast
@@ -42,8 +44,8 @@ PROTOCOLS = [
     # id, label, feature columns, horizon, split
     ("A1", "Published setup: 11 inputs incl. same-day pH, time split", list(range(11)), 0, "time"),
     ("A2", "Same as A1 but random split", list(range(11)), 0, "random"),
-    ("A3", "'No pH' by file labels (hidden pH min kept), random split", FILE_LABEL_NON_PH_COLS, 0, "random"),
-    ("A4", "'No pH' by file labels (hidden pH min kept), time split", FILE_LABEL_NON_PH_COLS, 0, "time"),
+    ("A3", "'No pH' by file labels (hidden pH median kept), random split", FILE_LABEL_NON_PH_COLS, 0, "random"),
+    ("A4", "'No pH' by file labels (hidden pH median kept), time split", FILE_LABEL_NON_PH_COLS, 0, "time"),
     ("A5", "Honest soft sensor: no pH input at all, time split", NON_PH_COLS, 0, "time"),
     ("A6", "Honest next-day forecast from day-t inputs, time split", list(range(11)), 1, "time"),
 ]
