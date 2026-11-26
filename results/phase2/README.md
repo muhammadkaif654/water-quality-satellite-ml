@@ -98,6 +98,32 @@ Findings:
 - For the soft sensor, LightGBM stays best; deep models gain from the graph but do not catch up (-3.2 %, p = 0.01).
 - LSTM is the weakest deep model at every task.
 
+### Basin-aware station graph (Kaggle notebook 3)
+
+Graph WaveNet with the river-basin graph built from USGS coordinates and hydrologic units (`src/phase2/graph.py`),
+same settings as notebook 1, 3 seeds. Tests: Diebold-Mariano on daily MAE, Holm-corrected (`tables/B_pairwise_tests.csv`).
+
+| Graph WaveNet variant | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| no graph (ablation) | 0.00606 | 0.01026 | 0.01287 | 0.01371 |
+| dataset's groups (misaligned) + learned | 0.00602 | **0.01017** | 0.01227 | **0.01350** |
+| learned graph only | 0.00597 | 0.01021 | 0.01229 | 0.01410 |
+| **basin graph only (physical, nothing learned)** | **0.00594** | 0.01022 | 0.01257 | 0.01421 |
+| **basin graph + learned** | 0.00596 | **0.01017** | **0.01218** | 0.01396 |
+
+- 1 day: basin graph + learned beats LightGBM by 6.5 % (p < 0.001), the misaligned-group graph by 1.0 % (p = 0.04) and
+  no graph by 1.7 % (p = 0.002); the physical basin graph alone beats no graph by 2.0 % (p < 0.001).
+- 7 days: basin graph + learned is the best model overall (16.7 % better than persistence), 4.0 % better than LightGBM
+  (p = 0.02) and 5.4 % better than no graph (p < 0.001). The physical graph alone helps less here (2.3 %, not
+  significant after correction): the learned graph adds the longer-range links.
+- 3 days: no significant differences. Soft sensor: LightGBM stays best; the graph does not help.
+
+### Confidence ranges on Graph WaveNet (`python -m src.phase2.uncertainty_gwn`)
+
+ACI-LW on Graph WaveNet (learned graph) vs on LightGBM, `tables/D_conformal_gwn.csv`: same coverage (0.90-0.93)
+and similar width, but much better coverage on abnormal-pH days: 0.88 vs 0.81 (1 day), 0.72 vs 0.60 (3 days),
+0.68 vs 0.52 (7 days), 0.72 vs 0.66 (soft sensor). Every station stays at 0.84 or more.
+
 ## Task C: pH soft sensor, no pH input at all
 
 | Model | MAE | R² | skill vs station mean |
@@ -145,6 +171,35 @@ Abnormal day = pH outside the station's normal range (2.5-97.5 % of its training
 - The interval rule catches 87-97 % of abnormal days, as conformal theory predicts, at the cost of many false
   alarms; the probability rule cuts false alarms by about 3 to 7 times. Operators can pick the trade-off.
 - 3-7 days ahead, abnormal pH stays hard to predict (honest limitation).
+
+## External validation 2018-2026 (`python -m src.phase2.external`)
+
+UCI 733 ends on 2018-01-01; the USGS records of the same stations continue the next day. Each UCI column is the
+USGS series divided by a constant (pH min 7.8, pH median 8.2, pH max 10.8, temperature about 32, ...;
+`tables/E_scaling.csv`), so 2018-01-02 .. 2026-11-24 was converted into the exact UCI scale. Models are trained only
+on the 705 UCI days and tested unchanged on about 116,000 later station-days (11 times the original test set).
+
+**Sanity check** (`tables/E_sanity.csv`): on the original 2017 test days, the UCI-trained LightGBM scores +7.5 %
+over persistence with the dataset's inputs and +7.0 % with the converted USGS inputs, so the conversion reproduces
+the dataset. (While building this we fixed the rolling-mean features to handle missing days; UCI results are unchanged.)
+
+| Task | LightGBM skill over 2018-2026 | Range by year |
+|---|---|---|
+| 1 day ahead (vs persistence) | **+7.5 %** | +1.5 % (2026) to +10.9 % (2020) |
+| 3 days ahead | **+8.5 %** | +3.6 % to +12.4 % |
+| 7 days ahead | **+10.8 %** | +6.4 % to +14.6 % |
+| Soft sensor (vs station mean) | **+20.3 %** | +11.3 % to +28.2 % |
+
+| 90 % intervals over 2018-2026 | Split conformal | ACI-LW |
+|---|---|---|
+| Coverage (1 / 3 / 7 days / soft) | 0.86 / 0.86 / 0.86 / 0.87 | **0.90 / 0.90 / 0.90 / 0.90** |
+| Worst station | 0.42-0.66 | **0.89-0.90** |
+| Every single year | 0.84-0.90 | **0.895-0.914** |
+
+Message: a model trained on 1.4 years of 2016-17 data still beats persistence in every one of the next nine years;
+its edge shrinks after 2023 (data drift: periodic retraining would help). Static conformal intervals undercover
+(86 %), while ACI-LW holds 90 % in every year and at every station for nine years. Figure: `figures/E_external_by_year.png`.
+Graph WaveNet on the external period needs a Kaggle run (next step).
 
 ## Still to come
 

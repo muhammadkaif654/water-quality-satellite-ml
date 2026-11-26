@@ -1,0 +1,3 @@
+inputs,LightGBM_MAE,persistence_MAE,skill_pct
+original UCI inputs,0.006371,0.006886,7.480823
+converted USGS inputs,0.006425,0.006910,7.024849

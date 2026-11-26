@@ -137,9 +137,13 @@ def make_tabular(cube: Cube, horizon: int, feature_cols: list[int], lags: list[i
         for k in lags:
             cols[f"pH_l{k}"] = y[t - k, s]
         cols["pH_d1"] = y[t, s] - y[t - 1, s]
+        # gap-aware rolling means: average of the observed days in the window (a missing day only affects the
+        # windows that contain it; identical to a plain mean when nothing is missing, as in UCI 733)
+        csum = np.cumsum(np.vstack([np.zeros((1, N)), np.nan_to_num(y)]), axis=0)      # csum[i] = sum y[:i]
+        ccnt = np.cumsum(np.vstack([np.zeros((1, N)), ~np.isnan(y)]), axis=0)
         for w in rolling:
-            csum = np.cumsum(np.vstack([np.zeros((1, N)), y]), axis=0)   # csum[i] = sum y[:i]
-            cols[f"pH_roll{w}"] = (csum[t + 1, s] - csum[t + 1 - w, s]) / w
+            tot, cnt = csum[t + 1, s] - csum[t + 1 - w, s], ccnt[t + 1, s] - ccnt[t + 1 - w, s]
+            cols[f"pH_roll{w}"] = np.where(cnt > 0, tot / np.maximum(cnt, 1), np.nan)
             cols[f"pH_dev{w}"] = y[t, s] - cols[f"pH_roll{w}"]
     if spatial:
         for k in (0, 1):

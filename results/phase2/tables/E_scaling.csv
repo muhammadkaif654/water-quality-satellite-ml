@@ -1,0 +1,13 @@
+column,usgs,divisor,r,share_exact
+col0,specific_conductance max,51300.000000,0.999013,0.958439
+col1,pH min,7.800000,0.988161,0.949244
+col2,specific_conductance min,50900.000000,0.999100,0.968728
+col3,specific_conductance mean,51200.000000,0.999442,0.959743
+col4,dissolved_oxygen max,15.200000,0.999051,0.958866
+col5,pH median,8.200000,0.987775,0.948889
+col6,dissolved_oxygen mean,13.200000,0.999586,0.957565
+col7,dissolved_oxygen min,12.700000,0.999554,0.957143
+col8,temperature mean,32.000000,0.999989,0.981315
+col9,temperature min,31.200000,0.999872,0.982576
+col10,temperature max,34.400000,0.999982,0.979578
+target,pH max,10.800000,0.992268,0.947512

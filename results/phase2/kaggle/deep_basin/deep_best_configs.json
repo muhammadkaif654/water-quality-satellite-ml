@@ -1,0 +1,12 @@
+{
+ "GraphWaveNet-basin": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ },
+ "GraphWaveNet-basin-fixed": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ }
+}
