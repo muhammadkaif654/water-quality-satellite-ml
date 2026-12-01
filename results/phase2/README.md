@@ -172,6 +172,19 @@ Abnormal day = pH outside the station's normal range (2.5-97.5 % of its training
   alarms; the probability rule cuts false alarms by about 3 to 7 times. Operators can pick the trade-off.
 - 3-7 days ahead, abnormal pH stays hard to predict (honest limitation).
 
+**On Graph WaveNet** (rules from its forecasts and ACI-LW intervals, `uncertainty_gwn.py`), 1 day ahead:
+
+| Rule (1 day ahead) | PR-AUC | Recall | Recall on new events | Precision | False alarms / station / 30 days |
+|---|---|---|---|---|---|
+| LightGBM probability >= 25 % | 0.62 | 0.79 | 0.55 | 0.42 | 2.5 |
+| **Graph WaveNet probability >= 25 %** | **0.67** | **0.84** | **0.62** | 0.42 | 2.5 |
+| **Graph WaveNet forecast outside range** | 0.66 | 0.70 | 0.35 | **0.61** | **1.0** |
+
+Graph WaveNet gives the best 1-day warnings: more abnormal days and more new events caught at the same false-alarm
+rate, or, with the simple "forecast outside range" rule, 70 % caught with only one false alarm per station a month.
+3 days ahead its probability rule catches 60 % (LightGBM 51 %) with slightly more false alarms (3.4 vs 3.0); 7 days
+ahead there is no gain (PR-AUC 0.21 vs 0.23).
+
 ## External validation 2018-2026 (`python -m src.phase2.external`)
 
 UCI 733 ends on 2018-01-01; the USGS records of the same stations continue the next day. Each UCI column is the
@@ -199,7 +212,75 @@ the dataset. (While building this we fixed the rolling-mean features to handle m
 Message: a model trained on 1.4 years of 2016-17 data still beats persistence in every one of the next nine years;
 its edge shrinks after 2023 (data drift: periodic retraining would help). Static conformal intervals undercover
 (86 %), while ACI-LW holds 90 % in every year and at every station for nine years. Figure: `figures/E_external_by_year.png`.
-Graph WaveNet on the external period needs a Kaggle run (next step).
+### Graph WaveNet on 2018-2026 (Kaggle notebook 4, `python -m src.phase2.external --merge`)
+
+Graph WaveNet trained only on the 705 UCI days (3 seeds, notebook 1 settings), scored on exactly the same
+2018-2026 rows as LightGBM. Tables: `tables/E_gwn_vs_lgbm.csv`, `tables/E_gwn_vs_lgbm_by_year.csv`.
+
+| 2018-2026, skill over reference | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| LightGBM | +7.5 % | +8.5 % | +10.8 % | +20.3 % |
+| Graph WaveNet, no graph | +13.8 % | +11.0 % | **+13.7 %** | +22.0 % |
+| **Graph WaveNet, basin graph only** | **+15.7 %** | **+11.8 %** | +13.2 % | **+22.5 %** |
+| Graph WaveNet, basin + learned graph | +15.5 % | +6.4 % | +11.8 % | +21.1 % |
+| best Graph WaveNet vs LightGBM | -8.9 % error (p < 0.001) | -3.6 % (p < 0.001) | -3.2 % (p < 0.001) | -2.8 % (p < 0.001) |
+
+- Graph WaveNet beats LightGBM on nine years of unseen data at every task, including the soft sensor (where it lost
+  on 2017 when trained on fewer days).
+- It is much more robust to drift: 1 day ahead in 2026 it is still +11.5 % over persistence, while LightGBM has
+  fallen to +1.5 %; every year it stays between +11.5 % and +18.7 %.
+- The physical river-basin graph generalizes best. The learned (adaptive) graph helped on 2017 but generalizes worse
+  over the years (3 days: +6.4 % with it, +11.8 % without it). The graph's advantage holds clearly 1 day ahead
+  (basin graph vs no graph: -2.3 % error) and fades by 7 days.
+
+## Extra analyses (`python -m src.phase2.analysis`)
+
+All settings fixed in advance; tables `tables/F1_*.csv` to `F6_*.csv`.
+
+**F1. Graph WaveNet intervals over 2018-2026:** ACI-LW coverage 0.90 at every horizon and for the soft sensor,
+worst station 0.895-0.896; split conformal 0.84-0.87 (worst station 0.42-0.61).
+
+**F2. pH at a station never seen in training** (leave-one-station-out, 2017 test days, pH units):
+
+| Approach | MAE (pH) | R² |
+|---|---|---|
+| copy the nearest station's pH | 0.233 | -0.18 |
+| copy the basin's mean pH | 0.214 | 0.09 |
+| unseen station: own temperature, DO, conductance | **0.162** | **0.44** |
+| unseen station: own sensors + neighbours' pH | 0.185 | 0.27 |
+| known station: its historical mean pH | 0.181 | 0.39 |
+| known station: soft sensor | 0.141 | 0.62 |
+
+An unmonitored station's pH can be estimated from its own cheap sensors better than a monitored station's own
+long-term average. Neighbours' pH does not transfer (it made things worse): stations differ in their pH level.
+
+**F3. Where and when the gains come from** (skill over persistence, 1 day ahead, 2018-2026): Graph WaveNet
++19.5 % in the Altamaha basin and +18.5 % in the Apalachicola basin (LightGBM +9.4 / +13.0 %); at the tidal
+Savannah stations and the single Ogeechee station no model beats persistence 1 day ahead (Graph WaveNet -0.8 / -0.1 %,
+LightGBM -14 / -18 %). Gains are largest in summer (+19.5 %) and smallest in autumn/winter; 7 days ahead, winter
+skill is low (+5.8 %).
+
+**F4. Which sensors matter.** Soft sensor: removing dissolved oxygen raises the error 14 %, conductance 12 %,
+temperature only 2 % (its information is largely contained in DO). 1-day forecast (shuffling a group): past pH
++285 %, the pH min/median columns +25 %, conductance +15 %, station identity +12 %, temperature, DO and season
+about 1 % or less.
+
+**F5. Robustness when sensors fail** (`figures/F5_robustness.png`), 1-day forecast MAE:
+
+| Station-days with no readings | 0 % | 10 % | 30 % | 50 % |
+|---|---|---|---|---|
+| plain model | 0.00637 | 0.00948 | 0.01529 | 0.02129 |
+| model trained with simulated gaps | 0.00649 | **0.00684** | **0.00758** | **0.00858** |
+| persistence (last observed pH) | 0.00689 | 0.00720 | 0.00788 | 0.00890 |
+
+The plain model breaks down with only 10 % missing days (worse than persistence); training with simulated gaps
+costs 1.9 % on clean data but keeps it better than persistence even at 50 % missing. Soft sensor: 0.0131 to 0.0359
+(plain) versus 0.0132 to 0.0145 (gap-trained).
+
+**F6. More history** (LightGBM trained on USGS 2010-2017, about 79,000 rows instead of 15,600; tested on 2018-2026):
+skill over persistence 1 / 3 / 7 days +11.0 / +10.9 / +13.6 % (2016-17 training: +7.5 / +8.5 / +10.8 %), soft sensor
++28.4 % (was +20.3 %), all p < 0.001; in 2026, 1 day ahead, +6.1 % instead of +1.5 %. Graph WaveNet trained on
+2016-17 only (+15.7 % at 1 day) still beats LightGBM trained on five times more data.
 
 ## Still to come
 

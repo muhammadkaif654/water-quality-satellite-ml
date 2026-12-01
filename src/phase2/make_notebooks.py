@@ -48,7 +48,8 @@ print("Download this file from the Output panel:", archive)'''
 def _station_csv() -> str:
     """The 37 stations (dataset order) with coordinates and river basin, from data/station_coords.csv."""
     st = pd.read_csv(ROOT / "data" / "station_coords.csv", dtype={"basin": str})
-    return st[["station_index", "station_id", "lat", "lon", "basin"]].to_csv(index=False, float_format="%.6f")
+    st = st.rename(columns={"drainage_area_sqmi": "area"})
+    return st[["station_index", "station_id", "lat", "lon", "basin", "area"]].to_csv(index=False, float_format="%.6f")
 
 
 def _gwn_config() -> dict:
@@ -58,9 +59,9 @@ def _gwn_config() -> dict:
 
 
 def model_code(variant: str) -> str:
-    if variant == "basin":
+    if variant in ("basin", "flow"):
         return ('TUNE = False                   # no tuning: reuse Graph WaveNet\'s settings from notebook 1\n'
-                'MODELS = ["GraphWaveNet-basin", "GraphWaveNet-basin-fixed"]\n'
+                f'MODELS = ["GraphWaveNet-{variant}", "GraphWaveNet-{variant}-fixed"]\n'
                 f'DEFAULT = {_gwn_config()!r}')
     return ('TUNE = True                    # small validation-only search per model on the 1-day task\n'
             'MODELS = ["LSTM", "TCN", "GraphWaveNet", "GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph"]\n'
@@ -77,12 +78,22 @@ def graph_code(variant: str) -> str:
                 'A = distance_adjacency(STATIONS["lat"].to_numpy(), STATIONS["lon"].to_numpy(),\n'
                 '                       STATIONS["basin"].to_numpy(), k=5)\n'
                 'GRAPH = "basin-aware distance graph"')
+    if variant == "flow":
+        return ('# Directed river-flow graph: the basin-aware distance graph with every link pointing downstream\n'
+                '# (smaller to larger drainage area); tidal stations without a drainage area keep two-way links.\n'
+                'import io\n'
+                'STATIONS = pd.read_csv(io.StringIO("""' + _station_csv() + '"""), dtype={"basin": str})\n'
+                'assert (STATIONS["station_id"].to_numpy() == cube.station_ids).all(), "station order differs"\n'
+                'A = flow_adjacency(STATIONS["lat"].to_numpy(), STATIONS["lon"].to_numpy(),\n'
+                '                   STATIONS["basin"].to_numpy(), STATIONS["area"].to_numpy(), k=5)\n'
+                'GRAPH = "directed river-flow graph"')
     return ('# Physical graph: stations in the same water system (the dataset\'s location_group).\n'
             'A = group_adjacency(cube.groups)\n'
             'GRAPH = "water-system groups"')
 
 
-ZIP_NAME = {"main": "phase2_deep_results", "basin": "phase2_basin_graph_results"}
+ZIP_NAME = {"main": "phase2_deep_results", "basin": "phase2_basin_graph_results", "flow": "phase2_flow_graph_results",
+            "history": "phase2_history_gwn_results"}
 
 BASIN_INTRO = r"""# Phase 2, notebook 3: Graph WaveNet with a real river-basin graph (Group 31)
 
@@ -133,7 +144,7 @@ for m in (p2_data, p2_eval, p2_deep):
     importlib.reload(m)
 from p2_data import load_cube, make_windows, NON_PH_COLS
 from p2_eval import metrics, skill
-from p2_deep import (build_model, group_adjacency, distance_adjacency, transition_supports,
+from p2_deep import (build_model, group_adjacency, distance_adjacency, flow_adjacency, transition_supports,
                      prepare, train, predict, set_seed)
 
 QUICK = False                  # True = 3 epochs per run, only to test that everything works
@@ -147,7 +158,7 @@ SIZES = {   # "small" / "base" network widths tried by the tuner
                      "base": dict(residual_ch=32, dilation_ch=32, skip_ch=128, end_ch=256)},
 }
 for name in ("GraphWaveNet-adaptive-only", "GraphWaveNet-no-graph", "GraphWaveNet-basin",
-             "GraphWaveNet-basin-fixed"):
+             "GraphWaveNet-basin-fixed", "GraphWaveNet-flow", "GraphWaveNet-flow-fixed"):
     SIZES[name] = SIZES["GraphWaveNet"]
 GRID = [{"lr": lr, "lookback": lb, "size": sz} for lr in (1e-3, 3e-4) for lb in (14, 30) for sz in ("small", "base")]
 EPOCHS, PATIENCE = (3, 2) if QUICK else (300, 30)
@@ -299,11 +310,218 @@ pd.DataFrame(rows).round(5)'''))
     return nb
 
 
+EXTERNAL_INTRO = r"""# Phase 2, notebook 4: Graph WaveNet on 2018-2026 (external validation, Group 31)
+
+Trains Graph WaveNet **only on the 705 days of UCI 733 (2016-2017)** and tests it, unchanged, on the original USGS
+records of the same 37 stations from **2 January 2018 to 24 November 2026** (about 116,000 station-days), converted
+into the dataset's exact scale (`python -m src.phase2.external --export`, checked against the original test days).
+
+Models (Graph WaveNet's settings from notebook 1, no new tuning): basin graph + learned graph, basin graph only,
+and no graph. 3 seeds each; results are averaged over seeds. Missing days in the inputs are filled with the last
+observed value; scores use only days whose target (and, for forecasts, today's pH) was really observed, the same
+rule as the LightGBM external test, so the two can be compared row by row.
+
+**Before you run:** upload `data/processed/uci733_usgs_2016_2026.npz` as a Kaggle dataset and add it with
+Add Input. Accelerator **GPU T4 x2**; Internet not needed. Test with `QUICK = True` first.
+Expected GPU time: about 25 to 35 minutes. Then download `phase2_external_gwn_results.zip` from
+Output > `/kaggle/working` **before** stopping the session."""
+
+FIND_EXTERNAL = r'''import glob, os, sys, time, json
+import numpy as np, pandas as pd, torch
+
+hits = glob.glob("/kaggle/input/**/{NPZ}", recursive=True) + glob.glob("**/{NPZ}", recursive=True)
+assert hits, "Add the Kaggle dataset that contains {NPZ} (Add Input > Your Work > Datasets)"
+DATA = hits[0]
+print("data:", DATA)
+OUT_DIR = "/kaggle/working/results" if os.path.isdir("/kaggle/working") else "results_kaggle"
+os.makedirs(OUT_DIR, exist_ok=True)
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+print("device:", DEVICE, torch.cuda.get_device_name(0) if DEVICE == "cuda" else "")
+if DEVICE == "cpu":
+    print("WARNING: no GPU. In the right panel set Settings > Accelerator > GPU T4 x2.")'''
+
+
+def external_notebook(variant: str = "basin", intro: str | None = None) -> nbf.NotebookNode:
+    nb = nbf.v4.new_notebook()
+    c = nb.cells
+    models = {"basin": '["GraphWaveNet-basin", "GraphWaveNet-basin-fixed", "GraphWaveNet-no-graph"]',
+              "flow": '["GraphWaveNet-flow", "GraphWaveNet-flow-fixed"]',
+              "history": '["GraphWaveNet-basin-fixed"]'}[variant]
+    npz = "usgs_2010_2026.npz" if variant == "history" else "uci733_usgs_2016_2026.npz"
+    label = " 2010-2017" if variant == "history" else ""
+    c.append(nbf.v4.new_markdown_cell(intro or EXTERNAL_INTRO))
+    c.append(nbf.v4.new_code_cell(FIND_EXTERNAL.replace("{NPZ}", npz)))
+    c.append(nbf.v4.new_markdown_cell("### Project code (copied from `src/phase2/`; do not edit here)"))
+    c.append(writefile("p2_data.py", SRC / "data.py"))
+    c.append(writefile("p2_eval.py", SRC / "evaluation.py"))
+    c.append(writefile("p2_deep.py", SRC / "deep.py"))
+    c.append(nbf.v4.new_markdown_cell("### Settings and data"))
+    c.append(nbf.v4.new_code_cell(r'''import importlib, p2_data, p2_eval, p2_deep
+for m in (p2_data, p2_eval, p2_deep):
+    importlib.reload(m)
+from p2_data import Cube, make_windows, NON_PH_COLS
+from p2_eval import metrics, skill
+from p2_deep import build_model, distance_adjacency, flow_adjacency, transition_supports, prepare, train, predict, set_seed
+
+QUICK = False                  # True = 3 epochs, 1 seed, 1 model and a short test period: only to test the notebook
+SEEDS = [42] if QUICK else [42, 43, 44]
+TASKS = {"B_h1": 1, "B_h3": 3, "B_h7": 7, "C_soft": 0}
+MODELS = ''' + models + r'''
+MODELS = MODELS[:1] if QUICK else MODELS
+CFG = ''' + repr(_gwn_config()) + r'''
+SIZE = (dict(residual_ch=32, dilation_ch=32, skip_ch=128, end_ch=256) if CFG["size"] == "base"
+        else dict(residual_ch=16, dilation_ch=16, skip_ch=64, end_ch=128))
+EPOCHS, PATIENCE = (3, 2) if QUICK else (300, 30)
+
+z = np.load(DATA)
+X_raw, y_raw = z["X"].astype(np.float32), z["y"].astype(np.float32)
+dates, T0 = pd.DatetimeIndex(z["dates"]), int(z["n_train"])
+OFFSET = int(z["day_offset"]) if "day_offset" in z.files else 0   # days before 2016-01-28 (UCI day 0)
+LABEL = "''' + label + r'''"                      # added to model names in the outputs
+if QUICK:                                  # last 400 training days and 60 test days, just to check that it runs
+    S0 = max(0, T0 - 400)
+    X_raw, y_raw, dates = X_raw[S0:T0 + 60], y_raw[S0:T0 + 60], dates[S0:T0 + 60]
+    T0, OFFSET = T0 - S0, OFFSET - S0
+
+def fill(a):
+    """Missing inputs: last observed value of that station and channel, else its training-period mean."""
+    shp = a.shape
+    flat = np.array(pd.DataFrame(a.reshape(shp[0], -1)).ffill().to_numpy(), dtype=np.float32)   # writable copy
+    mean = np.nanmean(a.reshape(shp[0], -1)[:T0], axis=0)
+    r, k = np.where(np.isnan(flat))
+    flat[r, k] = mean[k]
+    return flat.reshape(shp).astype(np.float32)
+
+cube = Cube(fill(X_raw), fill(y_raw), z["station_ids"], z["groups"], dates, n_train=T0)
+print(f"{cube.T} days, training days {T0} (until {dates[T0 - 1].date()}), test until {dates[-1].date()}; "
+      f"missing inputs filled: {np.isnan(X_raw[T0:]).mean():.1%}, missing targets: {np.isnan(y_raw[T0:]).mean():.1%}")
+''' + graph_code("flow" if variant == "flow" else "basin") + r'''
+SUPPORTS = transition_supports(A)
+print("graph:", GRAPH, "| edges:", int((A > 0).sum()))'''))
+    c.append(nbf.v4.new_markdown_cell("### Training and prediction"))
+    c.append(nbf.v4.new_code_cell(r'''_cache = {}
+
+def data_for(h):
+    if h not in _cache:
+        if h == 0:
+            w = make_windows(cube, 0, CFG["lookback"], NON_PH_COLS, ph_history=False, val_days=60)
+        else:
+            w = make_windows(cube, h, CFG["lookback"], list(range(11)), ph_history=True, val_days=60)
+        w["y"] = y_raw[w["target_day"]]        # real targets: unmeasured days are skipped by the loss
+        _cache[h] = prepare(w, residual=h > 0, ph_channel=11 if h > 0 else None)
+    return _cache[h]
+
+def frame(d, part, pred, h):
+    """Rows for one part (val/test): target day, station, raw observed target, raw pH on the forecast day."""
+    idx = np.flatnonzero(d[part])
+    td = d["target_day"][idx]
+    return pd.DataFrame({"target_day": np.repeat(td - OFFSET, cube.N), "station": np.tile(np.arange(cube.N), len(idx)),
+                         "y": y_raw[td].ravel(), "y_origin": (y_raw[td - h].ravel() if h > 0 else np.nan),
+                         "pred": pred.ravel()})
+
+def scored(df, h):
+    ok = df["y"].notna() & (df["y_origin"].notna() if h > 0 else True)
+    return df[ok]
+
+runs, preds = [], []
+for task, h in TASKS.items():
+    d = data_for(h)
+    for m in MODELS:
+        acc = {"val": [], "test": []}
+        for seed in SEEDS:
+            set_seed(seed)
+            model = build_model(m, d["x"].shape[-1], cube.N, supports=SUPPORTS, **SIZE)
+            model, info = train(model, d, DEVICE, lr=CFG["lr"], max_epochs=EPOCHS, patience=PATIENCE, verbose=False)
+            for part in acc:
+                acc[part].append(predict(model, d, np.flatnonzero(d[part]), DEVICE))
+            te = scored(frame(d, "test", acc["test"][-1], h), h)
+            runs.append({"task": task, "model": m + LABEL, "seed": seed, "epochs": info["epochs"], "seconds": info["seconds"],
+                         "best_val_MAE": info["best_val_MAE"], **metrics(te["y"], te["pred"])})
+            print(f"{task:7s} {m:26s} seed {seed}  external MAE {runs[-1]['MAE']:.5f}  ({info['seconds']:.0f}s)")
+        for part in acc:
+            preds.append(frame(d, part, np.mean(acc[part], axis=0), h).assign(task=task, model=m + LABEL, part=part))
+    pd.DataFrame(runs).to_csv(f"{OUT_DIR}/ext_runs.csv", index=False)
+allp = pd.concat(preds)
+allp.to_csv(f"{OUT_DIR}/ext_predictions.csv.gz", index=False, float_format="%.6f")'''))
+    c.append(nbf.v4.new_markdown_cell("### Results on 2018-2026 (mean of seeds; skill = % better than persistence / station mean)"))
+    c.append(nbf.v4.new_code_cell(r'''rows, by_year = [], []
+for (task, m), g in allp[allp["part"] == "test"].groupby(["task", "model"]):
+    h = TASKS[task]
+    g = scored(g, h).copy()
+    if h > 0:
+        g["ref"] = g["y_origin"]
+    else:
+        means = pd.Series(np.nanmean(y_raw[max(OFFSET, 0):T0], axis=0))   # 2016-17 station means, as for LightGBM
+        g["ref"] = g["station"].map(means)
+    g["year"] = dates[g["target_day"].to_numpy() + OFFSET].year
+    mm, rm = metrics(g["y"], g["pred"]), metrics(g["y"], g["ref"])
+    rows.append({"task": task, "model": m, **mm, "ref_MAE": rm["MAE"], "skill_pct": skill(mm["MAE"], rm["MAE"]), "n": len(g)})
+    for yr, gy in g.groupby("year"):
+        a, b = metrics(gy["y"], gy["pred"])["MAE"], metrics(gy["y"], gy["ref"])["MAE"]
+        by_year.append({"task": task, "model": m, "year": yr, "MAE": a, "ref_MAE": b, "skill_pct": skill(a, b), "n": len(gy)})
+summary, by_year = pd.DataFrame(rows), pd.DataFrame(by_year)
+summary.to_csv(f"{OUT_DIR}/ext_summary.csv", index=False)
+by_year.to_csv(f"{OUT_DIR}/ext_by_year.csv", index=False)
+display(summary.round(5))
+by_year.pivot_table(index="year", columns=["task", "model"], values="skill_pct").round(1)'''))
+    c.append(nbf.v4.new_code_cell(ZIP_RESULTS.replace("{name}", "phase2_external_gwn_results" if variant == "basin"
+                                                      else ZIP_NAME[variant])))
+    return nb
+
+
+FLOW_INTRO = r"""# Phase 2, notebook 5: Graph WaveNet with a directed river-flow graph (Group 31)
+
+The basin graph links nearby stations of the same river basin in both directions. Water, however, flows one way.
+Here every link points **downstream**, from the station with the smaller drainage area to the one with the larger
+area (tidal Savannah stations keep two-way links). Graph WaveNet's diffusion layers then pass information
+downstream in one direction and upstream in the other, as the model was designed to do.
+
+Two models, with Graph WaveNet's settings from notebook 1 (no new tuning), 3 seeds each:
+**GraphWaveNet-flow** (flow graph + learned graph) and **GraphWaveNet-flow-fixed** (flow graph only).
+They are tested exactly like the basin graph: **Part 1** on the 2017 test period (as notebook 3) and **Part 2** on
+2018-2026 (as notebook 4).
+
+**Before you run:** Accelerator **GPU T4 x2**; Add Input > **both** datasets: `water-quality-uci733`
+(`water_dataset.mat`) and `water-quality-2016-2026` (`uci733_usgs_2016_2026.npz`). Internet not needed.
+Test with `QUICK = True` in both settings cells first. Expected GPU time: about 30 to 40 minutes.
+Download `phase2_flow_graph_results.zip` from Output > `/kaggle/working` **before** stopping the session."""
+
+
+HISTORY_INTRO = r"""# Phase 2, notebook 6: Graph WaveNet trained on 2010-2017 (more history, Group 31)
+
+Notebook 4 trained Graph WaveNet on the 705 days of UCI 733 (2016-2017). The USGS records go back further, so this
+notebook trains the same model (basin graph, notebook 1 settings, 3 seeds) on **2010-01-01 to 2018-01-01**
+(about 79,000 measured station-days, three times more) and tests it on exactly the same 2018-2026 days.
+Days on which pH was not measured are skipped by the training loss (no learning from filled-in targets).
+With LightGBM, more history raised the 2018-2026 skill from +7.5 % to +11 % (1 day ahead).
+
+**Before you run:** upload `data/processed/usgs_2010_2026.npz` (3.8 MB; `python -m src.phase2.external --export-history`)
+as a new Kaggle dataset (e.g. `water-quality-2010-2026`) and add it with Add Input. Accelerator **GPU T4 x2**;
+Internet not needed. Test with `QUICK = True` first. Expected GPU time: about 40 to 60 minutes.
+Download `phase2_history_gwn_results.zip` from Output > `/kaggle/working` **before** stopping the session."""
+
+
+def flow_notebook() -> nbf.NotebookNode:
+    """Part 1 = notebook 3 pipeline with the flow graph; Part 2 = notebook 4 pipeline with the flow graph."""
+    part1 = deep_notebook("flow")
+    part1.cells[0] = nbf.v4.new_markdown_cell(FLOW_INTRO)
+    part1.cells = part1.cells[:-1]                                   # zip only once, at the very end
+    part1.cells.insert(1, nbf.v4.new_markdown_cell("## Part 1: 2017 test period"))
+    part2 = external_notebook("flow")
+    part2.cells[0] = nbf.v4.new_markdown_cell("## Part 2: 2018-2026 (trained on all 705 days of 2016-17)")
+    nb = nbf.v4.new_notebook()
+    nb.cells = part1.cells + part2.cells
+    return nb
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for fname, nb in [("P2_01_deep_graph_models.ipynb", deep_notebook("main")),
                       ("P2_02_chronos_zero_shot.ipynb", chronos_notebook()),
-                      ("P2_03_basin_graph.ipynb", deep_notebook("basin"))]:
+                      ("P2_03_basin_graph.ipynb", deep_notebook("basin")),
+                      ("P2_04_external_gwn.ipynb", external_notebook()),
+                      ("P2_05_flow_graph.ipynb", flow_notebook()),
+                      ("P2_06_history_gwn.ipynb", external_notebook("history", HISTORY_INTRO))]:
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
         nb.metadata["kaggle"] = {"accelerator": "gpu", "isInternetEnabled": True, "language": "python"}
         nbf.write(nb, OUT / fname)

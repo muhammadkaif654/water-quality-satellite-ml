@@ -30,7 +30,7 @@ def load_task(task: str) -> tuple[pd.DataFrame, dict[str, list[float]]]:
     fname, _ = TASKS[task]
     df = pd.read_csv(OUT / "predictions" / fname)
     seed_mae: dict[str, list[float]] = {}
-    deep_files = sorted((OUT / "kaggle").glob("deep*/deep_predictions.csv.gz"))   # deep/, deep_basin/, ...
+    deep_files = sorted((OUT / "kaggle").glob("*/deep_predictions.csv.gz"))   # deep/, deep_basin/, flow/, ...
     if deep_files:
         d = pd.concat([pd.read_csv(f) for f in deep_files])
         d = d[(d["task"] == task) & (d["part"] == "test")]
@@ -54,7 +54,8 @@ PAIRS = [("GraphWaveNet", "LightGBM (lags)"), ("GraphWaveNet-adaptive-only", "Li
          ("GraphWaveNet-no-graph", "TCN"), ("GraphWaveNet", "TCN"),
          ("Chronos (chronos-bolt-small)", "LightGBM (lags)"),
          ("GraphWaveNet-basin", "LightGBM (lags)"), ("GraphWaveNet-basin", "GraphWaveNet"),
-         ("GraphWaveNet-basin", "GraphWaveNet-no-graph"), ("GraphWaveNet-basin-fixed", "GraphWaveNet-no-graph")]
+         ("GraphWaveNet-basin", "GraphWaveNet-no-graph"), ("GraphWaveNet-basin-fixed", "GraphWaveNet-no-graph"),
+         ("GraphWaveNet-flow", "GraphWaveNet-basin"), ("GraphWaveNet-flow-fixed", "GraphWaveNet-basin-fixed")]
 
 
 def pairwise_tests() -> pd.DataFrame:

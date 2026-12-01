@@ -1,0 +1,7 @@
+model,MAE,RMSE,R2,MAE_pH
+copy nearest station's pH,0.02155,0.03197,-0.17957,0.23270
+copy basin-mean pH,0.01984,0.02814,0.08602,0.21422
+own sensors only,0.01502,0.02203,0.44002,0.16218
+own sensors + neighbours' pH,0.01715,0.02518,0.26819,0.18525
+station mean (known station),0.01676,0.02296,0.39186,0.18102
+soft sensor at a known station,0.01308,0.01827,0.61503,0.14124

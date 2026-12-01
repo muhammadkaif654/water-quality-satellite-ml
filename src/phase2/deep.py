@@ -9,7 +9,8 @@ Models (all map a window x of shape (batch, lookback, stations, channels) to (ba
     the ablation that isolates what the station graph adds (research question 3).
     Graph variants (build_model names): GraphWaveNet = water-system groups + learned graph,
     GraphWaveNet-adaptive-only = learned graph only, GraphWaveNet-basin = basin-aware distance graph
-    (USGS coordinates and river basins) + learned graph, GraphWaveNet-basin-fixed = basin graph only.
+    (USGS coordinates and river basins) + learned graph, GraphWaveNet-basin-fixed = basin graph only,
+    GraphWaveNet-flow(-fixed) = the same with a directed downstream graph (flow_adjacency).
 
 Forecasting (h >= 1) predicts the CHANGE from the last observed pH (residual target);
 the soft sensor (h = 0) predicts pH directly and never sees pH.
@@ -51,7 +52,8 @@ def distance_adjacency(lat: np.ndarray, lon: np.ndarray, basins: np.ndarray | No
     distance to the k-th neighbour. Edges are symmetric. A station alone in its basin has no edges
     (the adaptive graph of Graph WaveNet can still connect it).
     """
-    D = great_circle_km(lat, lon)
+    D = great_circle_km(np.asarray(lat, float), np.asarray(lon, float))
+    basins = None if basins is None else np.asarray(basins, dtype=object)
     same = np.ones_like(D, bool) if basins is None else (basins[:, None] == basins[None, :])
     np.fill_diagonal(same, False)
     Dm = np.where(same, D, np.inf)
@@ -67,6 +69,18 @@ def distance_adjacency(lat: np.ndarray, lon: np.ndarray, basins: np.ndarray | No
     W = np.where(keep | keep.T, np.exp(-(D / sigma) ** 2), 0.0)
     np.fill_diagonal(W, 0.0)
     return W.astype(np.float32)
+
+
+def flow_adjacency(lat: np.ndarray, lon: np.ndarray, basins: np.ndarray, area: np.ndarray, k: int = 5) -> np.ndarray:
+    """Directed river-flow graph: the basin-aware distance graph, but each link points downstream, from the
+    station with the smaller drainage area to the one with the larger area. Links touching a station without a
+    drainage area (tidal river) stay two-way, because tides move water both ways."""
+    W = distance_adjacency(lat, lon, basins, k)
+    area = np.asarray(area, float)
+    known = ~np.isnan(area)
+    both = known[:, None] & known[None, :]
+    downstream = area[:, None] < area[None, :]          # i -> j when i drains less area than j
+    return np.where(both, np.where(downstream, W, 0.0), W).astype(np.float32)
 
 
 def transition_supports(A: np.ndarray) -> list[torch.Tensor]:
@@ -221,9 +235,9 @@ def build_model(name: str, n_in: int, n_nodes: int, supports=None, **kw) -> nn.M
         return LSTMModel(n_in, n_nodes, **kw)
     if name == "TCN":
         return TCNModel(n_in, n_nodes, **kw)
-    if name in ("GraphWaveNet", "GraphWaveNet-basin"):          # fixed graph + learned graph
+    if name in ("GraphWaveNet", "GraphWaveNet-basin", "GraphWaveNet-flow"):   # fixed graph + learned graph
         return GraphWaveNet(n_in, n_nodes, supports=supports, **kw)
-    if name == "GraphWaveNet-basin-fixed":                       # fixed basin graph only, nothing learned
+    if name in ("GraphWaveNet-basin-fixed", "GraphWaveNet-flow-fixed"):       # fixed graph only, nothing learned
         return GraphWaveNet(n_in, n_nodes, supports=supports, adaptive=False, **kw)
     if name == "GraphWaveNet-adaptive-only":
         return GraphWaveNet(n_in, n_nodes, supports=None, adaptive=True, **kw)
@@ -235,17 +249,24 @@ def build_model(name: str, n_in: int, n_nodes: int, supports=None, **kw) -> nn.M
 # ------------------------------------------------------------------ data preparation
 
 def prepare(win: dict, residual: bool, ph_channel: int | None) -> dict:
-    """Normalise channels and targets with training-window statistics only."""
+    """Normalise channels and targets with training-window statistics only.
+
+    Targets may contain NaN (days on which pH was not measured): they get mask 0 and are skipped by the loss and
+    the validation score. Inputs must be complete (fill gaps before make_windows). Without missing targets this is
+    exactly the original behaviour.
+    """
     x, y = win["x"], win["y"]
     tr = (win["split"] == "train") & ~win["is_val"]
     mu = x[tr].reshape(-1, x.shape[-1]).mean(0)
     sd = x[tr].reshape(-1, x.shape[-1]).std(0) + 1e-6
     base = x[:, -1, :, ph_channel].copy() if residual else np.zeros_like(y)
     target = y - base
-    t_mu, t_sd = float(target[tr].mean()), float(target[tr].std() + 1e-8)
-    return {"x": ((x - mu) / sd).astype(np.float32), "t": ((target - t_mu) / t_sd).astype(np.float32),
-            "base": base.astype(np.float32), "y": y.astype(np.float32), "t_mu": t_mu, "t_sd": t_sd,
-            "fit": tr, "val": win["is_val"].astype(bool), "test": win["split"] == "test",
+    t_mu, t_sd = float(np.nanmean(target[tr])), float(np.nanstd(target[tr]) + 1e-8)
+    t = (target - t_mu) / t_sd
+    mask = ~np.isnan(t)
+    return {"x": ((x - mu) / sd).astype(np.float32), "t": np.nan_to_num(t).astype(np.float32),
+            "m": mask.astype(np.float32), "base": base.astype(np.float32), "y": y.astype(np.float32),
+            "t_mu": t_mu, "t_sd": t_sd, "fit": tr, "val": win["is_val"].astype(bool), "test": win["split"] == "test",
             "target_day": win["target_day"]}
 
 
@@ -276,6 +297,7 @@ def train(model: nn.Module, d: dict, device, lr=1e-3, weight_decay=1e-4, batch=1
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.5, patience=patience // 3)
     fit_idx, val_idx = np.flatnonzero(d["fit"]), np.flatnonzero(d["val"])
     X, Tt = torch.from_numpy(d["x"]), torch.from_numpy(d["t"])
+    Mm = torch.from_numpy(d.get("m", np.ones_like(d["t"])))
     best, best_state, wait, hist = np.inf, None, 0, []
     t0 = time.time()
     for epoch in range(1, max_epochs + 1):
@@ -285,13 +307,16 @@ def train(model: nn.Module, d: dict, device, lr=1e-3, weight_decay=1e-4, batch=1
         for i in range(0, len(perm), batch):
             b = perm[i:i + batch]
             xb, tb = X[b].to(device, non_blocking=True), Tt[b].to(device, non_blocking=True)
-            loss = F.l1_loss(model(xb), tb)
+            mb = Mm[b].to(device, non_blocking=True)
+            if mb.sum() == 0:
+                continue
+            loss = ((model(xb) - tb).abs() * mb).sum() / mb.sum()        # L1 over measured targets only
             opt.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
             opt.step()
             losses.append(loss.item())
-        val_mae = float(np.mean(np.abs(predict(model, d, val_idx, device) - d["y"][val_idx])))
+        val_mae = float(np.nanmean(np.abs(predict(model, d, val_idx, device) - d["y"][val_idx])))
         sched.step(val_mae)
         hist.append({"epoch": epoch, "train_loss": float(np.mean(losses)), "val_MAE": val_mae})
         if val_mae < best - 1e-7:

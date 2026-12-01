@@ -6,6 +6,9 @@ Two notebooks need a GPU. Everything else in Phase 2 (leakage audit, LightGBM/Ri
 |---|---|---|---|
 | `P2_01_deep_graph_models.ipynb` | LSTM, TCN, Graph WaveNet and two Graph WaveNet ablations, for pH 1/3/7 days ahead and the no-pH soft sensor, 3 seeds each, with a small tuning step | 1 to 2 hours | not needed |
 | `P2_02_chronos_zero_shot.ipynb` | Chronos-Bolt small and base, zero-shot (no training), with forecast quantiles | 10 to 20 minutes | **On** (installs the package and downloads the model) |
+| `P2_04_external_gwn.ipynb` | Graph WaveNet (basin + learned, basin only, no graph; 3 seeds) trained on 2016-17 and tested on 2018-2026 USGS data. Needs its own Kaggle dataset: upload `data/processed/uci733_usgs_2016_2026.npz` (2.7 MB; create it with `python -m src.phase2.external --export`) | 25 to 35 minutes | not needed |
+| `P2_06_history_gwn.ipynb` | Graph WaveNet (basin graph) trained on 2010-2017 USGS data (three times more measured days) and tested on 2018-2026. Needs its own dataset: upload `data/processed/usgs_2010_2026.npz` (3.8 MB; `python -m src.phase2.external --export-history`) | 40 to 60 minutes | not needed |
+| `P2_05_flow_graph.ipynb` | Graph WaveNet with a directed river-flow graph (links point downstream): Part 1 on the 2017 test, Part 2 on 2018-2026. Needs **both** datasets (`water-quality-uci733` and `water-quality-2016-2026`) | 30 to 40 minutes | not needed |
 | `P2_03_basin_graph.ipynb` | Graph WaveNet with the real river-basin graph from USGS station locations (two variants, 3 seeds, Graph WaveNet's settings from notebook 1) | 20 to 30 minutes | not needed |
 
 Both notebooks use exactly the same data split and test days as our local scripts, so their results go straight into the main comparison table.
@@ -46,6 +49,9 @@ Unzip into these folders (create them if needed) and tell Claude, who will merge
 results/phase2/kaggle/deep/        <- contents of phase2_deep_results.zip
 results/phase2/kaggle/chronos/     <- contents of phase2_chronos_results.zip
 results/phase2/kaggle/deep_basin/  <- contents of phase2_basin_graph_results.zip
+results/phase2/kaggle/external/    <- contents of phase2_external_gwn_results.zip
+results/phase2/kaggle/flow/        <- contents of phase2_flow_graph_results.zip
+results/phase2/kaggle/history/     <- contents of phase2_history_gwn_results.zip
 ```
 
 Files you will get:

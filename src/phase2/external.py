@@ -15,7 +15,9 @@ Experiments
     conformal, locally weighted (LW), rolling LW and ACI-LW (src/phase2/uncertainty.py)
 
 Run:  python -m src.phase2.external          (needs data/external/usgs/daily_long.csv.gz)
-Out:  results/phase2/tables/E_scaling.csv, E_forecast.csv, E_forecast_by_year.csv, E_conformal_by_year.csv
+      python -m src.phase2.external --export (writes data/processed/uci733_usgs_2016_2026.npz for Kaggle notebook 4)
+Out:  results/phase2/tables/E_scaling.csv, E_forecast.csv, E_forecast_by_year.csv, E_conformal_by_year.csv,
+      E_sanity.csv; results/phase2/predictions/E_<task>.csv.gz (rows used for scoring)
       results/phase2/figures/E_external_by_year.png
 """
 from __future__ import annotations
@@ -44,11 +46,13 @@ TARGET = ("pH", "max")
 END = "2026-11-24"
 
 
-def long_cube(usgs_overlap: bool = False) -> tuple[Cube, pd.DataFrame]:
+def long_cube(usgs_overlap: bool = False, start: str | None = None) -> tuple[Cube, pd.DataFrame]:
     """UCI days followed by the converted USGS days, as one Cube (n_train = number of UCI days).
 
     usgs_overlap=True replaces the UCI test days (423..704) by the converted USGS values of the same days: a
     sanity check that models trained on UCI behave the same on converted USGS inputs.
+    start="2010-01-01" also prepends the converted USGS days from `start` to 2016-01-27 (more history);
+    n_train then counts every day before 2018-01-02.
     """
     cube = load_cube(str(ROOT / "data" / "raw" / "water_dataset.mat"))
     sites = [usgs_site_number(i) for i in cube.station_ids]
@@ -56,7 +60,10 @@ def long_cube(usgs_overlap: bool = False) -> tuple[Cube, pd.DataFrame]:
                     dtype={"site": str, "qualifier": str}, parse_dates=["date"])
     piv = {k: g.pivot_table(index="date", columns="site", values="value") for k, g in d.groupby(["parameter", "statistic"])}
     new_dates = pd.date_range(cube.dates[-1] + pd.Timedelta(days=1), END, freq="D")
+    pre_dates = (pd.date_range(start, cube.dates[0] - pd.Timedelta(days=1), freq="D") if start
+                 else pd.DatetimeIndex([]))
     rows, Xn = [], np.full((len(new_dates), cube.N, 11), np.nan)
+    Xp, yp = np.full((len(pre_dates), cube.N, 11), np.nan), np.full((len(pre_dates), cube.N), np.nan)
     for j, key in enumerate(SERIES + [TARGET]):
         U = piv[key].reindex(index=cube.dates, columns=sites).to_numpy()
         V = cube.X[:, :, j] if j < 11 else cube.y
@@ -70,10 +77,11 @@ def long_cube(usgs_overlap: bool = False) -> tuple[Cube, pd.DataFrame]:
         rows.append({"column": f"col{j}" if j < 11 else "target", "usgs": f"{key[0]} {key[1]}", "divisor": div,
                      "r": float(np.corrcoef(U[ok], V[ok])[0, 1]), "share_exact": exact})
         new = piv[key].reindex(index=new_dates, columns=sites).to_numpy() / div
+        pre = piv[key].reindex(index=pre_dates, columns=sites).to_numpy() / div
         if j < 11:
-            Xn[:, :, j] = new
+            Xn[:, :, j], Xp[:, :, j] = new, pre
         else:
-            yn = new
+            yn, yp = new, pre
         if usgs_overlap:
             conv = U[cube.n_train:] / div
             if j < 11:
@@ -81,9 +89,10 @@ def long_cube(usgs_overlap: bool = False) -> tuple[Cube, pd.DataFrame]:
             else:
                 cube.y[cube.n_train:] = conv
     scaling = pd.DataFrame(rows)
-    X = np.concatenate([cube.X, Xn]).astype(float)
-    y = np.concatenate([cube.y, yn]).astype(float)
-    return Cube(X, y, cube.station_ids, cube.groups, cube.dates.append(new_dates), n_train=cube.T), scaling
+    X = np.concatenate([Xp, cube.X, Xn]).astype(float)
+    y = np.concatenate([yp, cube.y, yn]).astype(float)
+    dates = pre_dates.append(cube.dates).append(new_dates)
+    return Cube(X, y, cube.station_ids, cube.groups, dates, n_train=len(pre_dates) + cube.T), scaling
 
 
 def lgbm_fit_predict(rows, cols, params, fit_mask, seeds):
@@ -124,7 +133,72 @@ def sanity_check(p2: dict) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+EXPORT = ROOT / "data" / "processed" / "uci733_usgs_2016_2026.npz"
+
+
+EXPORT_HISTORY = ROOT / "data" / "processed" / "usgs_2010_2026.npz"
+
+
+def export_npz(start: str | None = None, path=EXPORT):
+    """Write the record in UCI scale (NaN = missing) for the Kaggle notebooks: 2016-2026 for notebook 4, or from
+    `start` (e.g. 2010) for notebook 6. day_offset = number of days before 2016-01-28 (UCI day 0)."""
+    cube, _ = long_cube(start=start)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, X=cube.X.astype(np.float32), y=cube.y.astype(np.float32),
+                        station_ids=cube.station_ids, groups=cube.groups, n_train=cube.n_train,
+                        day_offset=cube.n_train - 705, dates=np.array([d.strftime("%Y-%m-%d") for d in cube.dates]))
+    print(f"written {path} ({path.stat().st_size / 1e6:.1f} MB): {cube.T} days "
+          f"({cube.dates[0].date()} .. {cube.dates[-1].date()}), training days {cube.n_train}, "
+          f"measured training targets {np.isfinite(cube.y[:cube.n_train]).sum()}")
+
+
+def merge_kaggle():
+    """Compare Kaggle notebook 4 (Graph WaveNet) with LightGBM on identical 2018-2026 rows, overall and by year."""
+    # notebook 4 (external/), notebook 5 part 2 (flow/) and notebook 6 (history/), whichever have been run
+    kg = pd.concat([pd.read_csv(f) for f in sorted((ROOT / "results" / "phase2" / "kaggle").glob("*/ext_predictions.csv.gz"))])
+    kg = kg[kg["part"] == "test"]
+    cube, _ = long_cube()
+    rows, yrs = [], []
+    for task in ("B_h1", "B_h3", "B_h7", "C_soft"):
+        base = pd.read_csv(ROOT / "results" / "phase2" / "predictions" / f"E_{task}.csv.gz")
+        ref = "Station mean" if task == "C_soft" else "Persistence"
+        df = base[["target_day", "station", "y", ref, "LightGBM (lags)"]].copy()
+        models = [ref, "LightGBM (lags)"]
+        for m, g in kg[kg["task"] == task].groupby("model"):
+            df = df.merge(g[["target_day", "station", "pred"]].rename(columns={"pred": m}), on=["target_day", "station"],
+                          how="left", validate="1:1")
+            models.append(m)
+        assert not df[models].isna().any().any(), f"{task}: rows do not match"
+        df["year"] = cube.dates[df["target_day"].to_numpy()].year
+        lgb_daily = daily_abs_error(df, "LightGBM (lags)").to_numpy()
+        for r in score(df, models, ref):
+            if r["model"] not in (ref, "LightGBM (lags)"):
+                dm, p, _ = diebold_mariano(daily_abs_error(df, r["model"]).to_numpy() - lgb_daily)
+                r.update({"vs_LightGBM_pct": 100 * (r["MAE"] / metrics(df["y"], df["LightGBM (lags)"])["MAE"] - 1),
+                          "DM_vs_LightGBM_p": p})
+            rows.append({"task": task, **r})
+        for yr, g in df.groupby("year"):
+            yrs += [{"task": task, "year": yr, **r} for r in score(g, models, ref)]
+    res, by_year = pd.DataFrame(rows), pd.DataFrame(yrs)
+    res.to_csv(TAB / "E_gwn_vs_lgbm.csv", index=False, float_format="%.6f")
+    by_year.to_csv(TAB / "E_gwn_vs_lgbm_by_year.csv", index=False, float_format="%.6f")
+    with pd.option_context("display.width", 200):
+        print(res[["task", "model", "MAE", "R2", "skill_pct", "vs_LightGBM_pct", "DM_vs_LightGBM_p", "n"]]
+              .round(5).to_string(index=False))
+        print(by_year.pivot_table(index="year", columns=["task", "model"], values="skill_pct").round(1).to_string())
+
+
 def main():
+    import sys
+    if "--export" in sys.argv:
+        export_npz()
+        return
+    if "--export-history" in sys.argv:
+        export_npz(start="2010-01-01", path=EXPORT_HISTORY)
+        return
+    if "--merge" in sys.argv:
+        merge_kaggle()
+        return
     p2 = yaml.safe_load(open(ROOT / "configs" / "phase2.yaml", encoding="utf-8"))
     sc = sanity_check(p2)
     sc.to_csv(TAB / "E_sanity.csv", index=False, float_format="%.6f")
@@ -159,6 +233,7 @@ def main():
         means = rows[train].groupby("station")["y"].mean()
         df["Station mean"] = df["station"].map(means)
         df = df.dropna(subset=["y", ref])
+        df.to_csv(ROOT / "results" / "phase2" / "predictions" / f"E_{task}.csv.gz", index=False, float_format="%.6f")
         models = ["Persistence", "LightGBM (lags)"] if h > 0 else ["Station mean", "LightGBM (lags)"]
         res += [{"task": task, **r} for r in score(df, models, ref)]
         df["year"] = year.loc[df["target_day"].to_numpy()].to_numpy()

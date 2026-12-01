@@ -37,9 +37,13 @@ from src.phase2.uncertainty import as_X, task_rows
 from src.utils import ROOT
 
 HORIZONS = {"B_h1": 1, "B_h3": 3, "B_h7": 7}
-RULES = ["Today abnormal", "Point forecast", "Conformal (ACI-LW)", "Conformal probability", "Classifier"]
-COLORS = {"Today abnormal": "#9E9E9E", "Point forecast": "#C9A227", "Conformal (ACI-LW)": "#4E79A7",
-          "Conformal probability": "#1F3A5F", "Classifier": "#E15759"}
+RULES = ["Today abnormal", "LightGBM point forecast", "LightGBM interval (ACI-LW)", "LightGBM probability",
+         "Graph WaveNet point forecast", "Graph WaveNet interval (ACI-LW)", "Graph WaveNet probability", "Classifier"]
+PROB_RULES = ("LightGBM probability", "Graph WaveNet probability", "Classifier")
+FIG_RULES = ["Today abnormal", "LightGBM probability", "Graph WaveNet point forecast", "Graph WaveNet probability",
+             "Classifier"]
+COLORS = {"Today abnormal": "#9E9E9E", "LightGBM probability": "#4E79A7", "Graph WaveNet point forecast": "#C9A227",
+          "Graph WaveNet probability": "#1F3A5F", "Classifier": "#E15759"}
 
 
 def beyond(lo, hi, band_lo, band_hi):
@@ -106,17 +110,19 @@ def main():
         iv = pd.read_csv(out / "predictions" / f"D_intervals_{task}.csv.gz")
         te = rows[test][["target_day", "station"]].reset_index(drop=True)
         iv = te.merge(iv, on=["target_day", "station"], how="left", validate="1:1")
-        assert iv["pred"].notna().all()
+        ivg = te.merge(pd.read_csv(out / "predictions" / f"D_intervals_gwn_{task}.csv.gz"),
+                       on=["target_day", "station"], how="left", validate="1:1")
+        assert iv["pred"].notna().all() and ivg["pred"].notna().all()
         s_te = st[test]
-        scores = {
-            "Today abnormal": beyond(y_now[test], y_now[test], band_lo[s_te], band_hi[s_te]),
-            "Point forecast": beyond(iv["pred"], iv["pred"], band_lo[s_te], band_hi[s_te]),
-            "Conformal (ACI-LW)": beyond(iv["ACI-LW_lo"], iv["ACI-LW_hi"], band_lo[s_te], band_hi[s_te]),
-            "Conformal probability": iv["p_event"].to_numpy(),
-            "Classifier": prob[test],
-        }
-        alarms = {k: v > 0 for k, v in scores.items() if k not in ("Classifier", "Conformal probability")}
-        alarms["Conformal probability"] = scores["Conformal probability"] >= p2["warning"]["prob_threshold"]
+        scores = {"Today abnormal": beyond(y_now[test], y_now[test], band_lo[s_te], band_hi[s_te]),
+                  "Classifier": prob[test]}
+        for name, d in [("LightGBM", iv), ("Graph WaveNet", ivg)]:
+            scores[f"{name} point forecast"] = beyond(d["pred"], d["pred"], band_lo[s_te], band_hi[s_te])
+            scores[f"{name} interval (ACI-LW)"] = beyond(d["ACI-LW_lo"], d["ACI-LW_hi"], band_lo[s_te], band_hi[s_te])
+            scores[f"{name} probability"] = d["p_event"].to_numpy()
+        alarms = {k: np.asarray(v) > 0 for k, v in scores.items() if k not in PROB_RULES}
+        for k in ("LightGBM probability", "Graph WaveNet probability"):
+            alarms[k] = scores[k] >= p2["warning"]["prob_threshold"]
         alarms["Classifier"] = prob[test] >= thr
         ev, onset = event[test], event[test] & normal_now[test]
         n_sd = test.sum()
@@ -128,9 +134,9 @@ def main():
                              "PR_AUC_onsets": average_precision_score(onset[normal_now[test]],
                                                                       sc[normal_now[test]]),
                              **alarm_stats(ev, alarms[r], onset, n_sd),
-                             "threshold": {"Classifier": thr, "Conformal probability":
-                                           p2["warning"]["prob_threshold"]}.get(r, 0.0),
-                             **(calibration(ev, sc) if r in ("Classifier", "Conformal probability") else {})})
+                             "threshold": thr if r == "Classifier" else
+                                          (p2["warning"]["prob_threshold"] if r in PROB_RULES else 0.0),
+                             **(calibration(ev, sc) if r in PROB_RULES else {})})
             curves[task][r] = precision_recall_curve(ev, sc)
         print(f"\n=== {task}: {int(ev.sum())} abnormal station-days in test ({ev.mean():.1%}), "
               f"{int(onset.sum())} onsets; classifier threshold {thr:.3f}")
@@ -143,7 +149,7 @@ def main():
 
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.5), sharey=True)
     for ax, task in zip(axes, HORIZONS):
-        for r in RULES:
+        for r in FIG_RULES:
             p, rc, _ = curves[task][r]
             auc = res[(res.task == task) & (res.rule == r)]["PR_AUC"].iloc[0]
             ax.plot(rc, p, color=COLORS[r], lw=1.5, label=f"{r} (AP {auc:.2f})")
