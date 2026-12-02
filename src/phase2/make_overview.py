@@ -185,6 +185,11 @@ def main():
        "stays good even with 50 % missing.",
        "<b>Where and when:</b> gains are biggest in summer and in the two big river basins; at the tidal Savannah "
        "stations no model beats the lazy forecast 1 day ahead.",
+       "<b>Second variable, dissolved oxygen (DO):</b> we repeated the whole method with oxygen as the target. "
+       "The confidence ranges again stay at 90 % at every station for nine years. Oxygen without an oxygen sensor "
+       "is estimated very well (70 % less error than the station average, about 0.4 mg/L), because water "
+       "temperature largely sets oxygen. Oxygen changes slowly, so 1-3 days ahead the lazy forecast is already "
+       "hard to beat; 7 days ahead the model is 11-17 % better. So the method is not pH-only.",
        "<b>More history:</b> see the second table in step 7. Five times more training data helps every model; "
        "Graph WaveNet stays the best forecaster."])
 
@@ -207,8 +212,8 @@ def main():
     table([["#", "Task", "Effort", "Status"],
            ["1", "All Kaggle notebooks (1 to 6)", "-", "<b>done</b>"],
            ["2", "Commit the latest results (notebooks 5 and 6) to GitHub", "a few minutes", "ready"],
-           ["3", "Optional: same method on dissolved oxygen instead of pH (shows the method is not pH-only)",
-            "1-2 hours, laptop", "not started"],
+           ["3", "Same method on dissolved oxygen instead of pH (shows the method is not pH-only)",
+            "-", "<b>done</b>"],
            ["4", "<b>Write the IEEE paper</b> (at least 6 pages): introduction, related work, dataset check, method, "
                  "results, limitations, conclusion", "main work left", "not started"],
            ["5", "Optional: connect the 3D website demo to the real results for the presentation", "later",

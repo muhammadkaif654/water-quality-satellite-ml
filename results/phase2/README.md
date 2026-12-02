@@ -322,3 +322,29 @@ loss on unmeasured days; same 2018-2026 rows; tables `F6_more_history.csv`, `E_g
 - Soft sensor: with enough history LightGBM is better (+28.4 % vs +25.9 %). A likely reason: the soft sensor rests
   on same-day relations between sensors, which trees learn well once there are many examples, while the graph's
   strength is forecasting from neighbours' recent past.
+
+## G. Second variable: dissolved oxygen (`python -m src.phase2.oxygen`)
+
+Same stations, days, split, lags, LightGBM grid and conformal settings as the pH study; only the target changes to
+the daily **mean dissolved oxygen** (file column 6; 1 unit = 13.2 mg/L). Forecast inputs: all sensors incl. pH, past
+DO. Soft sensor: no oxygen input at all (only conductance, temperature, pH). Tables: `tables/G_oxygen*.csv`.
+
+| DO, skill over reference | 1 day | 3 days | 7 days | Soft sensor (no DO input) |
+|---|---|---|---|---|
+| 2017 test, LightGBM | +0.8 % (p = 0.70) | +0.8 % (p = 0.80) | **+16.8 %** (p < 0.001) | **+68.0 %** |
+| 2017 test, Ridge | +4.6 % (p = 0.02) | +1.5 % (p = 0.58) | +14.3 % | +61.0 % |
+| 2018-2026, LightGBM (trained on 2016-17) | +7.5 % | +7.3 % | +11.3 % | **+70.3 %** |
+| error in mg/L (LightGBM, 2018-2026) | 0.22 | 0.44 | 0.57 | 0.40 (station mean: 1.36) |
+
+| 90 % intervals, coverage (worst station) | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| Split, 2018-2026 | 0.93 (0.78) | 0.94 (0.84) | 0.94 (0.86) | 0.84 (0.57) |
+| **ACI-LW, 2018-2026** | **0.90 (0.89)** | **0.90 (0.89)** | **0.90 (0.89)** | **0.90 (0.90)** |
+
+- The protocol and the conformal layer carry over unchanged: ACI-LW again holds 90 % overall and at every station for
+  nine years, while split conformal over-covers forecasts and under-covers the soft sensor (worst station 0.57).
+- DO is much smoother than pH (persistence R² = 0.97 at 1 day), so 1-3 days ahead there is little left to gain;
+  the model's value grows with the horizon (+11 to +17 % at 7 days).
+- The DO soft sensor works very well (R² 0.91, 70 % less error than the station mean): oxygen solubility is set
+  mainly by temperature, so cheap sensors carry most of the DO signal, much more than they do for pH.
+- Graph WaveNet was not run on DO (it needs a Kaggle GPU run); LightGBM is the reference model here.
