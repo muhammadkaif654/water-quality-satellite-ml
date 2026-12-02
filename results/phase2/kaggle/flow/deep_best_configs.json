@@ -1,0 +1,12 @@
+{
+ "GraphWaveNet-flow": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ },
+ "GraphWaveNet-flow-fixed": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ }
+}

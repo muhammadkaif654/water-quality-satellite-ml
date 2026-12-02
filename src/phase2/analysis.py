@@ -305,6 +305,9 @@ def robustness():
 
 
 # ------------------------------------------------------------------ 6
+GWN_HIST = P2 / "kaggle" / "history" / "ext_predictions.csv.gz"
+
+
 def more_history():
     cube, _ = long_cube(start="2010-01-01")
     offset = cube.n_train - 705                              # extra days before 2016-01-28
@@ -330,6 +333,20 @@ def more_history():
         dm, pv, _ = diebold_mariano(daily_abs_error(e, "LightGBM 2010-2017").to_numpy() -
                                     daily_abs_error(e, "LightGBM (lags)").to_numpy())
         out[-1]["DM_p_vs_2016_2017"] = pv
+        if GWN_HIST.exists():                                # Kaggle notebook 6: same training years, same rows
+            g = pd.read_csv(GWN_HIST)
+            g = g[g["task"] == task]
+            if "part" in g:
+                g = g[g["part"] == "test"]
+            g = g.groupby(KEY, as_index=False)["pred"].mean().rename(columns={"pred": "Graph WaveNet 2010-2017"})
+            e = e.merge(g, on=KEY, how="left", validate="1:1")
+            assert e["Graph WaveNet 2010-2017"].notna().all()
+            mm = metrics(e["y"], e["Graph WaveNet 2010-2017"])
+            _, pv, _ = diebold_mariano(daily_abs_error(e, "Graph WaveNet 2010-2017").to_numpy() -
+                                       daily_abs_error(e, "LightGBM 2010-2017").to_numpy())
+            out.append({"task": task, "model": "Graph WaveNet 2010-2017", **mm,
+                        "skill_pct": skill(mm["MAE"], metrics(e["y"], e[ref])["MAE"]),
+                        "DM_p_vs_LightGBM_2010_2017": pv})
         e["year"] = lc.dates[e["target_day"].to_numpy()].year
         for yr, g in e.groupby("year"):
             r = metrics(g["y"], g[ref])["MAE"]

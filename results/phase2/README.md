@@ -108,8 +108,8 @@ same settings as notebook 1, 3 seeds. Tests: Diebold-Mariano on daily MAE, Holm-
 | no graph (ablation) | 0.00606 | 0.01026 | 0.01287 | 0.01371 |
 | dataset's groups (misaligned) + learned | 0.00602 | **0.01017** | 0.01227 | **0.01350** |
 | learned graph only | 0.00597 | 0.01021 | 0.01229 | 0.01410 |
-| **basin graph only (physical, nothing learned)** | **0.00594** | 0.01022 | 0.01257 | 0.01421 |
-| **basin graph + learned** | 0.00596 | **0.01017** | **0.01218** | 0.01396 |
+| **basin graph only (physical, nothing learned)** | **0.00594** | 0.01022 | 0.01257 | 0.01390 |
+| **basin graph + learned** | 0.00596 | **0.01017** | **0.01218** | 0.01368 |
 
 - 1 day: basin graph + learned beats LightGBM by 6.5 % (p < 0.001), the misaligned-group graph by 1.0 % (p = 0.04) and
   no graph by 1.7 % (p = 0.002); the physical basin graph alone beats no graph by 2.0 % (p < 0.001).
@@ -117,6 +117,25 @@ same settings as notebook 1, 3 seeds. Tests: Diebold-Mariano on daily MAE, Holm-
   (p = 0.02) and 5.4 % better than no graph (p < 0.001). The physical graph alone helps less here (2.3 %, not
   significant after correction): the learned graph adds the longer-range links.
 - 3 days: no significant differences. Soft sensor: LightGBM stays best; the graph does not help.
+
+### Directed river-flow graph (Kaggle notebook 5, part 1)
+
+Same basin graph, but each link points downstream only (from the smaller to the larger drainage area; tidal
+stations keep both directions). 3 seeds, notebook 1 settings.
+
+| Graph WaveNet variant | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| basin graph only (two-way) | 0.00594 | 0.01022 | 0.01257 | 0.01390 |
+| flow graph only (downstream) | **0.00594** | 0.01031 | 0.01259 | 0.01388 |
+| basin graph + learned | 0.00596 | 0.01017 | **0.01218** | 0.01368 |
+| flow graph + learned | 0.00600 | 0.01019 | 0.01244 | 0.01372 |
+
+- Making the links follow the flow does not help: flow vs basin differs by -0.03 % to +2.2 % error, never
+  significantly better (Holm-corrected p from 0.03 to 1.0; the one significant case, 1 day with the learned graph,
+  is 0.8 % *worse*).
+- Reading: at these daily time steps and station distances (tens to hundreds of km), pH at neighbouring stations
+  moves together mostly because of shared weather and season, not because water carries a signal downstream in
+  under a day. Knowing *which* stations share a river matters (basin graph beats no graph); the direction does not.
 
 ### Confidence ranges on Graph WaveNet (`python -m src.phase2.uncertainty_gwn`)
 
@@ -232,6 +251,10 @@ Graph WaveNet trained only on the 705 UCI days (3 seeds, notebook 1 settings), s
 - The physical river-basin graph generalizes best. The learned (adaptive) graph helped on 2017 but generalizes worse
   over the years (3 days: +6.4 % with it, +11.8 % without it). The graph's advantage holds clearly 1 day ahead
   (basin graph vs no graph: -2.3 % error) and fades by 7 days.
+- Directed flow graph (notebook 5, part 2) on the same rows: flow only +14.9 / +11.9 / +12.5 / +21.9 %,
+  flow + learned +15.3 / +7.4 / +11.7 / +20.6 % (1 / 3 / 7 days / soft sensor). Practically the same as the
+  basin graph, confirming the 2017 result: direction adds nothing, and fixed physical graphs generalize better
+  than learned ones.
 
 ## Extra analyses (`python -m src.phase2.analysis`)
 
@@ -282,7 +305,20 @@ skill over persistence 1 / 3 / 7 days +11.0 / +10.9 / +13.6 % (2016-17 training:
 +28.4 % (was +20.3 %), all p < 0.001; in 2026, 1 day ahead, +6.1 % instead of +1.5 %. Graph WaveNet trained on
 2016-17 only (+15.7 % at 1 day) still beats LightGBM trained on five times more data.
 
-## Still to come
+**Graph WaveNet with more history** (Kaggle notebook 6: basin graph only, 3 seeds, trained on 2010-2017, masked
+loss on unmeasured days; same 2018-2026 rows; tables `F6_more_history.csv`, `E_gwn_vs_lgbm_by_year.csv`):
 
-- Deep and graph models (LSTM, TCN, Graph WaveNet + ablations) and Chronos: run the notebooks in `notebooks/phase2/` on Kaggle (see `notebooks/phase2/KAGGLE_GUIDE.md`), put the outputs in `kaggle/deep/` and `kaggle/chronos/`, then `python -m src.phase2.collect`.
-- External validation on new USGS data (download in progress: `python -m src.phase2.usgs`).
+| 2018-2026, skill over reference | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| LightGBM, trained 2016-17 | +7.5 % | +8.5 % | +10.8 % | +20.3 % |
+| LightGBM, trained 2010-17 | +11.0 % | +10.9 % | +13.6 % | **+28.4 %** |
+| Graph WaveNet, trained 2016-17 | +15.7 % | +11.8 % | +13.2 % | +22.5 % |
+| **Graph WaveNet, trained 2010-17** | **+18.6 %** | **+13.3 %** | **+15.8 %** | +25.9 % |
+| GWN 2010-17 vs LightGBM 2010-17 | -8.5 % error (p < 0.001) | -2.7 % (p < 0.001) | -2.4 % (p < 0.001) | +3.4 % (p < 0.001) |
+
+- More history helps both models; with the **same training years** Graph WaveNet still wins every forecast
+  horizon, and it is the best model of the whole study (1 day: 18.6 % less error than persistence).
+- It ages well: 1 day ahead it stays between +14.8 % (2026) and +22.1 % (2018) in every year.
+- Soft sensor: with enough history LightGBM is better (+28.4 % vs +25.9 %). A likely reason: the soft sensor rests
+  on same-day relations between sensors, which trees learn well once there are many examples, while the graph's
+  strength is forecasting from neighbours' recent past.
