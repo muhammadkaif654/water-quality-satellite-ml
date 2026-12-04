@@ -514,6 +514,261 @@ def flow_notebook() -> nbf.NotebookNode:
     return nb
 
 
+def _discharge_b64() -> str:
+    """log1p(daily mean discharge) for 2016-01-28 .. 2026-11-24 in dataset station order, as base64 npz text."""
+    import base64
+    import io
+
+    import numpy as np
+
+    from src.phase2.data import load_cube, usgs_site_number
+    cube = load_cube(str(ROOT / "data" / "raw" / "water_dataset.mat"))
+    wide = pd.read_csv(ROOT / "data" / "external" / "usgs" / "discharge_daily.csv.gz", index_col="date",
+                       parse_dates=["date"])
+    dates = pd.date_range(cube.dates[0], "2026-11-24", freq="D")
+    Q = wide.reindex(index=dates, columns=[usgs_site_number(i) for i in cube.station_ids]).to_numpy(float)
+    Q[Q < 0] = np.nan
+    buf = io.BytesIO()
+    np.savez_compressed(buf, logQ=np.round(np.log1p(Q), 3).astype(np.float16))
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+NEW_INTRO = r"""# Phase 2, notebook 7: newer deep baselines and river discharge (Group 31)
+
+Two questions a reviewer would ask, answered with the same data, split, seeds and scoring as notebooks 1-4:
+
+1. **Do newer forecasting networks beat Graph WaveNet and LightGBM?** DLinear (Zeng et al., 2023), PatchTST
+   (Nie et al., 2023), iTransformer (Liu et al., 2024) and AGCRN (Bai et al., 2020, a learned-graph recurrent
+   network). Each gets the same small validation-only search as notebook 1 (learning rate x lookback x size, on the
+   1-day task), then 3 seeds per task.
+2. **Does river discharge help a graph model?** Graph WaveNet with the basin graph (notebook 3 settings, no new
+   tuning) plus two input channels: log daily mean discharge from USGS (27 of 37 stations have a flow gauge; missing
+   days carry the last value) and a gauge indicator. Compare with GraphWaveNet-basin-fixed from notebooks 3 and 4.
+
+**Part 1** tests on the 2017 test period, **Part 2** trains on all 705 days of 2016-17 and tests on 2018-2026.
+The discharge record is embedded in this notebook (no extra upload).
+
+**Before you run:** Accelerator **GPU T4 x2**; Add Input > **both** datasets: `water-quality-uci733`
+(`water_dataset.mat`) and `water-quality-2016-2026` (`uci733_usgs_2016_2026.npz`). Internet not needed.
+Test with `QUICK = True` first (both settings cells). Expected GPU time: about 2 to 3 hours, so use
+**Save Version > Save & Run All (Commit)**. Then download `phase2_new_models_results.zip` from the Output tab."""
+
+Q_CODE = r'''import base64, io
+Q_START = pd.Timestamp("2016-01-28")                 # UCI day 0
+LQ_ALL = np.load(io.BytesIO(base64.b64decode(Q_B64)))["logQ"].astype(np.float32)   # (days, 37) log1p(cfs)
+
+def q_channels(dates, T0):
+    """Two input channels: log discharge (last known value, else the station's training mean, else the overall
+    training mean for stations without a gauge) and a 0/1 gauge indicator. Uses only past or training values."""
+    idx = (pd.DatetimeIndex(dates) - Q_START).days.to_numpy()
+    LQ = np.full((len(idx), LQ_ALL.shape[1]), np.nan, np.float32)
+    ok = (idx >= 0) & (idx < len(LQ_ALL))
+    LQ[ok] = LQ_ALL[idx[ok]]
+    gauged = np.isfinite(LQ[:T0]).any(axis=0)
+    filled = np.array(pd.DataFrame(LQ).ffill().to_numpy(), dtype=np.float32)   # writable copy
+    with np.errstate(all="ignore"):
+        st_mean = np.nanmean(LQ[:T0], axis=0)
+    st_mean = np.where(np.isfinite(st_mean), st_mean, np.nanmean(LQ[:T0]))
+    r, k = np.where(np.isnan(filled))
+    filled[r, k] = st_mean[k]
+    ind = np.repeat(gauged[None, :].astype(np.float32), len(idx), axis=0)
+    print(f"discharge: {gauged.sum()} gauged stations, observed station-days {np.isfinite(LQ).mean():.1%}")
+    return np.stack([filled, ind], axis=2)'''
+
+
+def new_models_notebook() -> nbf.NotebookNode:
+    nb = nbf.v4.new_notebook()
+    c = nb.cells
+    sizes = ('SIZES = {"DLinear": {"small": {}, "base": {}},\n'
+             '         "PatchTST": {"small": dict(d_model=32), "base": dict(d_model=64)},\n'
+             '         "iTransformer": {"small": dict(d_model=32), "base": dict(d_model=64)},\n'
+             '         "AGCRN": {"small": dict(hidden=32), "base": dict(hidden=64)},\n'
+             '         "GraphWaveNet-basin-fixed": {"small": dict(residual_ch=16, dilation_ch=16, skip_ch=64, end_ch=128),\n'
+             '                                      "base": dict(residual_ch=32, dilation_ch=32, skip_ch=128, end_ch=256)}}')
+    c.append(nbf.v4.new_markdown_cell(NEW_INTRO))
+    c.append(nbf.v4.new_markdown_cell("## Part 1: 2017 test period"))
+    c.append(nbf.v4.new_code_cell(FIND_DATA))
+    c.append(nbf.v4.new_markdown_cell("### Project code (copied from `src/phase2/`; do not edit here)"))
+    c.append(writefile("p2_data.py", SRC / "data.py"))
+    c.append(writefile("p2_eval.py", SRC / "evaluation.py"))
+    c.append(writefile("p2_deep.py", SRC / "deep.py"))
+    c.append(nbf.v4.new_markdown_cell("### River discharge (USGS 00060, log1p of cubic feet per second; built by "
+                                      "`src/phase2/discharge.py`)"))
+    c.append(nbf.v4.new_code_cell(f'Q_B64 = "{_discharge_b64()}"'))
+    c.append(nbf.v4.new_markdown_cell("### Settings"))
+    c.append(nbf.v4.new_code_cell(r'''import importlib, p2_data, p2_eval, p2_deep
+for m in (p2_data, p2_eval, p2_deep):
+    importlib.reload(m)
+from p2_data import Cube, load_cube, make_windows, NON_PH_COLS
+from p2_eval import metrics, skill
+from p2_deep import build_model, distance_adjacency, transition_supports, prepare, train, predict, set_seed
+
+QUICK = False                  # True = 3 epochs, 1 seed, 2 grid points: only to test that everything works
+SEEDS = [42] if QUICK else [42, 43, 44]
+TASKS = {"B_h1": 1, "B_h3": 3, "B_h7": 7, "C_soft": 0}
+NEW = ["DLinear", "PatchTST", "iTransformer", "AGCRN"]
+MODELS = NEW + ["GraphWaveNet-basin-fixed+Q"]
+''' + sizes + r'''
+GRID = [{"lr": lr, "lookback": lb, "size": sz} for lr in (1e-3, 3e-4) for lb in (14, 30) for sz in ("small", "base")]
+GRID = GRID[:2] if QUICK else GRID
+GWN_CFG = ''' + repr(_gwn_config()) + r'''
+EPOCHS, PATIENCE = (3, 2) if QUICK else (300, 30)
+''' + Q_CODE + r'''
+
+cube = load_cube(DATA)
+cube = Cube(np.concatenate([cube.X, q_channels(cube.dates, cube.n_train)], axis=2), cube.y, cube.station_ids,
+            cube.groups, cube.dates, n_train=cube.n_train)
+''' + graph_code("basin") + r'''
+SUPPORTS = transition_supports(A)
+print("graph:", GRAPH, "| edges:", int((A > 0).sum()))
+
+def columns(h, q):
+    """Input channels: sensors (all 11 for forecasts, non-pH only for the soft sensor), plus discharge if q."""
+    cols = list(range(11)) if h > 0 else list(NON_PH_COLS)
+    return cols + ([11, 12] if q else [])
+
+def make_net(m, n_in, cfg):
+    base = m.replace("+Q", "")
+    return build_model(m, n_in, cube.N, supports=SUPPORTS, lookback=cfg["lookback"], **SIZES[base][cfg["size"]])'''))
+    c.append(nbf.v4.new_markdown_cell("### One training run"))
+    c.append(nbf.v4.new_code_cell(r'''_cache = {}
+
+def data_for(h, lookback, q):
+    key = (h, lookback, q)
+    if key not in _cache:
+        cols = columns(h, q)
+        w = make_windows(cube, h, lookback, cols, ph_history=h > 0)
+        _cache[key] = prepare(w, residual=h > 0, ph_channel=len(cols) if h > 0 else None)
+    return _cache[key]
+
+def run(m, h, cfg, seed):
+    d = data_for(h, cfg["lookback"], m.endswith("+Q"))
+    set_seed(seed)
+    model, info = train(make_net(m, d["x"].shape[-1], cfg), d, DEVICE, lr=cfg["lr"], max_epochs=EPOCHS,
+                        patience=PATIENCE, verbose=False)
+    out = {}
+    for part in ("val", "test"):
+        idx = np.flatnonzero(d[part])
+        p = predict(model, d, idx, DEVICE)
+        out[part] = pd.DataFrame({"target_day": np.repeat(d["target_day"][idx], cube.N),
+                                  "station": np.tile(np.arange(cube.N), len(idx)),
+                                  "y": d["y"][idx].ravel(), "pred": p.ravel()})
+    return out, info'''))
+    c.append(nbf.v4.new_markdown_cell("### Tuning the new baselines (validation days only; Graph WaveNet keeps notebook 1 settings)"))
+    c.append(nbf.v4.new_code_cell(r'''best_cfg, tune_rows = {}, []
+for m in MODELS:
+    if m not in NEW:
+        best_cfg[m] = GWN_CFG
+        continue
+    for cfg in GRID:
+        _, info = run(m, 1, cfg, SEEDS[0])
+        tune_rows.append({"model": m, **cfg, "val_MAE": info["best_val_MAE"], "epochs": info["epochs"]})
+        print(f"{m:14s} {cfg}  val MAE {info['best_val_MAE']:.5f}  ({info['seconds']:.0f}s)")
+    t = pd.DataFrame([r for r in tune_rows if r["model"] == m])
+    b = t.loc[t["val_MAE"].idxmin()]
+    best_cfg[m] = {"lr": float(b["lr"]), "lookback": int(b["lookback"]), "size": b["size"]}
+    print("  -> chosen:", best_cfg[m])
+pd.DataFrame(tune_rows).to_csv(f"{OUT_DIR}/deep_tuning.csv", index=False)
+json.dump(best_cfg, open(f"{OUT_DIR}/deep_best_configs.json", "w"), indent=1)'''))
+    c.append(nbf.v4.new_markdown_cell("### Final runs: every task x model x seed"))
+    c.append(nbf.v4.new_code_cell(r'''rows, preds = [], []
+for task, h in TASKS.items():
+    for m in MODELS:
+        for seed in SEEDS:
+            out, info = run(m, h, best_cfg[m], seed)
+            te = out["test"]
+            rows.append({"task": task, "horizon": h, "model": m, "seed": seed, **best_cfg[m], "epochs": info["epochs"],
+                         "best_val_MAE": info["best_val_MAE"], "seconds": info["seconds"], **metrics(te["y"], te["pred"])})
+            for part, df in out.items():
+                preds.append(df.assign(task=task, model=m, seed=seed, part=part))
+            print(f"{task:7s} {m:28s} seed {seed}  test MAE {rows[-1]['MAE']:.5f}  ({info['seconds']:.0f}s)")
+        pd.DataFrame(rows).to_csv(f"{OUT_DIR}/deep_runs.csv", index=False)
+pd.concat(preds).to_csv(f"{OUT_DIR}/deep_predictions.csv.gz", index=False, float_format="%.6f")
+runs = pd.DataFrame(rows)
+summary = runs.groupby(["task", "model"]).agg(MAE=("MAE", "mean"), MAE_sd=("MAE", "std"), R2=("R2", "mean")).reset_index()
+pers = {t: metrics(cube.y[cube.n_train:].ravel(), cube.y[np.arange(cube.n_train, cube.T) - h].ravel())["MAE"]
+        for t, h in TASKS.items() if h > 0}
+summary["skill_vs_persistence_pct"] = 100 * (1 - summary["MAE"] / summary["task"].map(pers))
+summary.to_csv(f"{OUT_DIR}/deep_summary.csv", index=False)
+summary.round(5)'''))
+    c.append(nbf.v4.new_markdown_cell("## Part 2: 2018-2026 (trained on all 705 days of 2016-17, settings from Part 1)"))
+    c.append(nbf.v4.new_code_cell(r'''hits = glob.glob("/kaggle/input/**/uci733_usgs_2016_2026.npz", recursive=True) + glob.glob("**/uci733_usgs_2016_2026.npz", recursive=True)
+assert hits, "Add the Kaggle dataset that contains uci733_usgs_2016_2026.npz (Add Input > Your Work > Datasets)"
+z = np.load(hits[0])
+X_raw, y_raw = z["X"].astype(np.float32), z["y"].astype(np.float32)
+dates, T0 = pd.DatetimeIndex(z["dates"]), int(z["n_train"])
+OFFSET = int(z["day_offset"]) if "day_offset" in z.files else 0
+if QUICK:
+    X_raw, y_raw, dates = X_raw[:T0 + 60], y_raw[:T0 + 60], dates[:T0 + 60]
+
+def fill(a):
+    """Missing inputs: last observed value of that station and channel, else its training-period mean."""
+    shp = a.shape
+    flat = np.array(pd.DataFrame(a.reshape(shp[0], -1)).ffill().to_numpy(), dtype=np.float32)
+    mean = np.nanmean(a.reshape(shp[0], -1)[:T0], axis=0)
+    r, k = np.where(np.isnan(flat))
+    flat[r, k] = mean[k]
+    return flat.reshape(shp).astype(np.float32)
+
+cube = Cube(np.concatenate([fill(X_raw), q_channels(dates, T0)], axis=2), fill(y_raw), z["station_ids"], z["groups"],
+            dates, n_train=T0)
+print(f"{cube.T} days, training days {T0}, test until {dates[-1].date()}")
+_cache = {}
+
+def data_for_ext(h, lookback, q):
+    key = (h, lookback, q)
+    if key not in _cache:
+        cols = columns(h, q)
+        w = make_windows(cube, h, lookback, cols, ph_history=h > 0, val_days=60)
+        w["y"] = y_raw[w["target_day"]]        # real targets: unmeasured days are skipped by the loss
+        _cache[key] = prepare(w, residual=h > 0, ph_channel=len(cols) if h > 0 else None)
+    return _cache[key]
+
+def frame(d, part, pred, h):
+    idx = np.flatnonzero(d[part])
+    td = d["target_day"][idx]
+    return pd.DataFrame({"target_day": np.repeat(td - OFFSET, cube.N), "station": np.tile(np.arange(cube.N), len(idx)),
+                         "y": y_raw[td].ravel(), "y_origin": (y_raw[td - h].ravel() if h > 0 else np.nan),
+                         "pred": pred.ravel()})
+
+def scored(df, h):
+    ok = df["y"].notna() & (df["y_origin"].notna() if h > 0 else True)
+    return df[ok]
+
+ext_runs, ext_preds = [], []
+for task, h in TASKS.items():
+    for m in MODELS:
+        cfg = best_cfg[m]
+        d = data_for_ext(h, cfg["lookback"], m.endswith("+Q"))
+        acc = {"val": [], "test": []}
+        for seed in SEEDS:
+            set_seed(seed)
+            model, info = train(make_net(m, d["x"].shape[-1], cfg), d, DEVICE, lr=cfg["lr"], max_epochs=EPOCHS,
+                                patience=PATIENCE, verbose=False)
+            for part in acc:
+                acc[part].append(predict(model, d, np.flatnonzero(d[part]), DEVICE))
+            te = scored(frame(d, "test", acc["test"][-1], h), h)
+            ext_runs.append({"task": task, "model": m, "seed": seed, "epochs": info["epochs"], "seconds": info["seconds"],
+                             "best_val_MAE": info["best_val_MAE"], **metrics(te["y"], te["pred"])})
+            print(f"{task:7s} {m:28s} seed {seed}  external MAE {ext_runs[-1]['MAE']:.5f}  ({info['seconds']:.0f}s)")
+        for part in acc:
+            ext_preds.append(frame(d, part, np.mean(acc[part], axis=0), h).assign(task=task, model=m, part=part))
+    pd.DataFrame(ext_runs).to_csv(f"{OUT_DIR}/ext_runs.csv", index=False)
+allp = pd.concat(ext_preds)
+allp.to_csv(f"{OUT_DIR}/ext_predictions.csv.gz", index=False, float_format="%.6f")
+rows = []
+for (task, m), g in allp[allp["part"] == "test"].groupby(["task", "model"]):
+    h = TASKS[task]
+    g = scored(g, h)
+    ref = g["y_origin"] if h > 0 else g["station"].map(pd.Series(np.nanmean(y_raw[:T0], axis=0)))
+    mm, rm = metrics(g["y"], g["pred"]), metrics(g["y"], ref)
+    rows.append({"task": task, "model": m, **mm, "skill_pct": skill(mm["MAE"], rm["MAE"]), "n": len(g)})
+pd.DataFrame(rows).to_csv(f"{OUT_DIR}/ext_summary.csv", index=False)
+pd.DataFrame(rows).round(5)'''))
+    c.append(nbf.v4.new_code_cell(ZIP_RESULTS.replace("{name}", "phase2_new_models_results")))
+    return nb
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for fname, nb in [("P2_01_deep_graph_models.ipynb", deep_notebook("main")),
@@ -521,7 +776,8 @@ def main():
                       ("P2_03_basin_graph.ipynb", deep_notebook("basin")),
                       ("P2_04_external_gwn.ipynb", external_notebook()),
                       ("P2_05_flow_graph.ipynb", flow_notebook()),
-                      ("P2_06_history_gwn.ipynb", external_notebook("history", HISTORY_INTRO))]:
+                      ("P2_06_history_gwn.ipynb", external_notebook("history", HISTORY_INTRO)),
+                      ("P2_07_new_models_discharge.ipynb", new_models_notebook())]:
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
         nb.metadata["kaggle"] = {"accelerator": "gpu", "isInternetEnabled": True, "language": "python"}
         nbf.write(nb, OUT / fname)

@@ -1,0 +1,27 @@
+{
+ "DLinear": {
+  "lr": 0.0003,
+  "lookback": 14,
+  "size": "small"
+ },
+ "PatchTST": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "base"
+ },
+ "iTransformer": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "base"
+ },
+ "AGCRN": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "base"
+ },
+ "GraphWaveNet-basin-fixed+Q": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ }
+}

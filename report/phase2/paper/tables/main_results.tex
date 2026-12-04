@@ -1,0 +1,31 @@
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & 1 day & 3 days & 7 days & Soft sensor \\
+\midrule
+Persistence / station mean$^a$ & 6.89 & 11.44 & 14.61 & 16.76 \\
+\midrule
+Chen ensemble~\cite{chen2026ensemble} & 8.14 & 11.55 & 13.81 & 13.38 \\
+Ridge (lags) & 6.98 & 10.72 & 12.81 & 16.05 \\
+LightGBM (lags) & 6.37 & 10.37 & 12.68 & \textbf{13.08} \\
+LightGBM (lags + group pH) & 6.38 & 10.36 & 12.61 & -- \\
+Chronos-Bolt small, zero-shot & 7.12 & 10.58 & 12.65 & -- \\
+Chronos-Bolt base, zero-shot & 7.09 & 10.58 & 12.66 & -- \\
+\midrule
+LSTM & 6.84 & 11.21 & 13.51 & 15.22 \\
+TCN & 6.18 & 10.35 & 13.01 & 14.21 \\
+DLinear & 6.86 & 10.81 & 13.03 & 14.61 \\
+PatchTST & 6.17 & 10.52 & 12.88 & 13.36 \\
+iTransformer & 6.20 & 10.50 & 12.91 & 14.61 \\
+AGCRN (learned graph) & 6.30 & 10.68 & 14.42 & 14.00 \\
+\midrule
+GWN, no graph & 6.06 & 10.26 & 12.87 & 13.71 \\
+GWN, learned graph only & 5.97 & 10.21 & 12.29 & 14.10 \\
+GWN, file groups + learned & 6.02 & \textbf{10.17} & 12.27 & 13.50 \\
+GWN, basin graph (fixed) & \textbf{5.94} & 10.22 & 12.57 & 13.91 \\
+GWN, basin + learned & 5.96 & \textbf{10.17} & \textbf{12.18} & 13.68 \\
+GWN, flow graph (fixed) & \textbf{5.94} & 10.30 & 12.59 & 13.88 \\
+GWN, flow + learned & 6.00 & 10.19 & 12.44 & 13.72 \\
+\midrule
+\emph{Best skill over reference (\%)} & +13.8 & +11.1 & +16.7 & +22.0 \\
+\bottomrule
+\end{tabular}

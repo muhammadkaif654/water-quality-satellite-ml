@@ -10,6 +10,7 @@ Two notebooks need a GPU. Everything else in Phase 2 (leakage audit, LightGBM/Ri
 | `P2_06_history_gwn.ipynb` | Graph WaveNet (basin graph) trained on 2010-2017 USGS data (three times more measured days) and tested on 2018-2026. Needs its own dataset: upload `data/processed/usgs_2010_2026.npz` (3.8 MB; `python -m src.phase2.external --export-history`) | 40 to 60 minutes | not needed |
 | `P2_05_flow_graph.ipynb` | Graph WaveNet with a directed river-flow graph (links point downstream): Part 1 on the 2017 test, Part 2 on 2018-2026. Needs **both** datasets (`water-quality-uci733` and `water-quality-2016-2026`) | 30 to 40 minutes | not needed |
 | `P2_03_basin_graph.ipynb` | Graph WaveNet with the real river-basin graph from USGS station locations (two variants, 3 seeds, Graph WaveNet's settings from notebook 1) | 20 to 30 minutes | not needed |
+| `P2_07_new_models_discharge.ipynb` | Newer deep baselines (DLinear, PatchTST, iTransformer, AGCRN; small validation-only tuning, 3 seeds) and Graph WaveNet (basin graph) with USGS river-discharge input channels. Part 1 on the 2017 test, Part 2 on 2018-2026. Needs **both** datasets (`water-quality-uci733` and `water-quality-2016-2026`); the discharge data is embedded in the notebook | 3 to 4 hours (AGCRN is the slowest) | not needed |
 
 Both notebooks use exactly the same data split and test days as our local scripts, so their results go straight into the main comparison table.
 
@@ -52,6 +53,7 @@ results/phase2/kaggle/deep_basin/  <- contents of phase2_basin_graph_results.zip
 results/phase2/kaggle/external/    <- contents of phase2_external_gwn_results.zip
 results/phase2/kaggle/flow/        <- contents of phase2_flow_graph_results.zip
 results/phase2/kaggle/history/     <- contents of phase2_history_gwn_results.zip
+results/phase2/kaggle/new_models/  <- contents of phase2_new_models_results.zip
 ```
 
 Files you will get:

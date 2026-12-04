@@ -52,7 +52,8 @@ def main():
           f"isolated stations: {[k + 1 for k in np.flatnonzero(W.sum(1) == 0)]}")
     print(f"water-system group graph: {int(np.triu(G).sum())} edges, of which {cross} join different river basins")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1.25, 1]})
+    # sized for one column of the paper (3.5 in wide), so fonts print at about 5-6 pt
+    fig, axes = plt.subplots(1, 2, figsize=(6.4, 3.6), gridspec_kw={"width_ratios": [1.8, 1]})
     colors = {"030601": "#4E79A7", "030602": "#9C755F", "030701": "#E15759", "031300": "#59A14F"}
     for ax, (lo, hi, title) in zip(axes, [((-84.8, -83.7), (33.3, 33.95), "Atlanta area"),
                                          ((-81.45, -81.0), (31.4, 32.3), "Georgia coast")]):
@@ -64,20 +65,18 @@ def main():
                        label=BASIN_NAMES[bsn])
             for _, r in g.iterrows():
                 if lo[0] <= r["lon"] <= lo[1] and hi[0] <= r["lat"] <= hi[1]:
-                    ax.annotate(str(r["station_index"]), (r["lon"], r["lat"]), fontsize=6.5,
-                                xytext=(3, 3), textcoords="offset points")
+                    ax.annotate(str(r["station_index"]), (r["lon"], r["lat"]), fontsize=6,
+                                xytext=(2, 2), textcoords="offset points")
         ax.set_xlim(*lo)
         ax.set_ylim(*hi)
         ax.set_aspect(1 / np.cos(np.radians(np.mean(hi))))
         ax.set_title(title, fontsize=10, loc="left")
-        ax.set_xlabel("longitude", fontsize=8)
-        ax.tick_params(labelsize=7.5)
-    axes[0].set_ylabel("latitude", fontsize=8)
+        ax.set_xlabel("longitude", fontsize=9)
+        ax.tick_params(labelsize=8)
+    axes[0].set_ylabel("latitude", fontsize=9)
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=4, fontsize=8, frameon=False)
-    fig.suptitle(f"Basin-aware station graph: {K} nearest stations within the same river basin "
-                 f"(line width = edge weight)", fontsize=10.5, x=0.01, ha="left")
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.legend(h, l, loc="lower center", ncol=2, fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.13, 1, 1))
     fig.savefig(ROOT / "results" / "phase2" / "figures" / "graph_stations.png", dpi=200)
     plt.close(fig)
 

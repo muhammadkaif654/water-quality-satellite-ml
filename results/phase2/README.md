@@ -1,4 +1,4 @@
-# Phase 2 results so far
+# Phase 2 results
 
 All errors are test-period MAE on the dataset's normalised 0-1 pH scale (282 test days x 37 stations).
 "Skill" = how much lower the error is than the reference model, in %.
@@ -348,3 +348,66 @@ DO. Soft sensor: no oxygen input at all (only conductance, temperature, pH). Tab
 - The DO soft sensor works very well (R² 0.91, 70 % less error than the station mean): oxygen solubility is set
   mainly by temperature, so cheap sensors carry most of the DO signal, much more than they do for pH.
 - Graph WaveNet was not run on DO (it needs a Kaggle GPU run); LightGBM is the reference model here.
+
+## H. River discharge, newer conformal methods, EPA warnings and newer deep models
+
+### River discharge (`python -m src.phase2.hydro`)
+
+LightGBM (lags) with five USGS discharge features, tuned by the same validation-only grid. Change in MAE vs LightGBM (lags), DM test:
+
+| Setting | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|
+| 2017 test | -2.5 % (p < 0.001) | -0.8 % (p = 0.008) | -0.1 % (p = 0.544) | -1.8 % (p < 0.001) |
+| 2018-2026 | -3.2 % (p < 0.001) | -0.6 % (p < 0.001) | -0.3 % (p < 0.001) | -1.5 % (p < 0.001) |
+
+Tables: `tables/H_discharge.csv`, `tables/H_discharge_tuning.csv`. Graph WaveNet with discharge channels (Kaggle notebook 7) is compared in `tables/H_new_models.csv`.
+
+### Newer online conformal methods (`python -m src.phase2.conformal_plus`)
+
+90 % intervals on LightGBM, settings fixed in advance (NexCP rho = 0.99, QT step 0.05). Overall coverage (worst station):
+
+| Method | Setting | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|---|
+| Split | 2017 test | 0.91 (0.57) | 0.90 (0.45) | 0.92 (0.45) | 0.93 (0.65) |
+| Split | 2018-2026 | 0.86 (0.52) | 0.86 (0.44) | 0.86 (0.42) | 0.87 (0.66) |
+| ACI-LW | 2017 test | 0.91 (0.87) | 0.91 (0.85) | 0.91 (0.85) | 0.92 (0.86) |
+| ACI-LW | 2018-2026 | 0.90 (0.90) | 0.90 (0.89) | 0.90 (0.90) | 0.90 (0.90) |
+| NexCP-LW | 2017 test | 0.91 (0.84) | 0.89 (0.73) | 0.90 (0.65) | 0.90 (0.65) |
+| NexCP-LW | 2018-2026 | 0.90 (0.84) | 0.90 (0.85) | 0.90 (0.82) | 0.90 (0.66) |
+| QT-LW | 2017 test | 0.90 (0.89) | 0.90 (0.88) | 0.91 (0.88) | 0.91 (0.88) |
+| QT-LW | 2018-2026 | 0.90 (0.90) | 0.90 (0.90) | 0.90 (0.90) | 0.90 (0.90) |
+
+Sensitivity to rho and the step: `tables/H_conformal_plus_sensitivity.csv`.
+
+### Warnings of pH outside the EPA range 6.5-9.0 (`python -m src.phase2.conformal_plus`)
+
+One day ahead, LightGBM rules. Recall on all exceedance days / on first days, false alarms per station per 30 days:
+
+| Rule | 2017 test | 2018-2026 |
+|---|---|---|
+| Today exceeds | 0.71 / 0.00, 0.08 FA | 0.52 / 0.00, 0.05 FA |
+| LightGBM point forecast | 0.34 / 0.00, 0.03 FA | 0.39 / 0.02, 0.02 FA |
+| LightGBM interval (ACI-LW) | 0.96 / 0.86, 1.34 FA | 0.82 / 0.64, 0.95 FA |
+| LightGBM probability | 0.76 / 0.25, 0.21 FA | 0.58 / 0.19, 0.11 FA |
+
+All horizons: `tables/H_epa_warning.csv`.
+
+### Newer deep models (Kaggle notebook 7, `python -m src.phase2.new_models`)
+
+MAE change vs Graph WaveNet with the fixed basin graph (positive = worse), DM test Holm-corrected:
+
+| Model | Setting | 1 day | 3 days | 7 days | Soft sensor |
+|---|---|---|---|---|---|
+| DLinear | 2017 test | +15.5 % (p < 0.001) | +5.8 % (p < 0.001) | +3.7 % (p = 0.058) | +5.0 % (p = 0.003) |
+| DLinear | 2018-2026 | +18.2 % (p < 0.001) | +5.3 % (p < 0.001) | +0.7 % (p = 0.655) | +8.7 % (p < 0.001) |
+| PatchTST | 2017 test | +3.8 % (p < 0.001) | +2.9 % (p = 0.002) | +2.4 % (p = 0.263) | -3.9 % (p < 0.001) |
+| PatchTST | 2018-2026 | +4.6 % (p < 0.001) | +2.3 % (p < 0.001) | +0.6 % (p = 1.000) | +0.5 % (p = 0.278) |
+| iTransformer | 2017 test | +4.4 % (p < 0.001) | +2.7 % (p = 0.006) | +2.7 % (p = 0.212) | +5.1 % (p < 0.001) |
+| iTransformer | 2018-2026 | +3.9 % (p < 0.001) | +1.7 % (p < 0.001) | +0.2 % (p = 1.000) | +4.7 % (p < 0.001) |
+| AGCRN | 2017 test | +6.1 % (p < 0.001) | +4.5 % (p < 0.001) | +14.7 % (p < 0.001) | +0.7 % (p = 0.330) |
+| AGCRN | 2018-2026 | +8.2 % (p < 0.001) | +12.4 % (p < 0.001) | +10.8 % (p < 0.001) | +4.6 % (p < 0.001) |
+| GraphWaveNet-basin-fixed+Q | 2017 test | -0.7 % (p = 0.051) | +2.3 % (p = 0.044) | -0.7 % (p = 0.559) | -6.6 % (p < 0.001) |
+| GraphWaveNet-basin-fixed+Q | 2018-2026 | -1.4 % (p < 0.001) | +1.7 % (p < 0.001) | -0.2 % (p = 1.000) | +2.1 % (p < 0.001) |
+
+The best newer model is also compared with LightGBM (lags) in the same table.
+

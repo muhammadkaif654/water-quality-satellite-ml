@@ -11,6 +11,9 @@ Models (all map a window x of shape (batch, lookback, stations, channels) to (ba
     GraphWaveNet-adaptive-only = learned graph only, GraphWaveNet-basin = basin-aware distance graph
     (USGS coordinates and river basins) + learned graph, GraphWaveNet-basin-fixed = basin graph only,
     GraphWaveNet-flow(-fixed) = the same with a directed downstream graph (flow_adjacency).
+    Newer baselines: DLinear (Zeng et al. 2023), PatchTST (Nie et al. 2023), iTransformer (Liu et al. 2024),
+    AGCRN (Bai et al. 2020, learned graph). A "+Q" suffix on any name builds the same network; the notebook then
+    adds river-discharge input channels.
 
 Forecasting (h >= 1) predicts the CHANGE from the last observed pH (residual target);
 the soft sensor (h = 0) predicts pH directly and never sees pH.
@@ -230,7 +233,155 @@ class GraphWaveNet(nn.Module):
         return out[:, 0, :, 0]
 
 
-def build_model(name: str, n_in: int, n_nodes: int, supports=None, **kw) -> nn.Module:
+class DLinear(nn.Module):
+    """DLinear (Zeng et al., AAAI 2023): split each input series into a moving-average trend and a remainder,
+    map each part with one linear layer over (lookback x channels), add a station bias. Shared by all stations."""
+
+    def __init__(self, n_in: int, n_nodes: int, lookback: int, kernel: int = 7):
+        super().__init__()
+        self.kernel = kernel
+        self.trend = nn.Linear(lookback * n_in, 1)
+        self.season = nn.Linear(lookback * n_in, 1)
+        self.bias = nn.Embedding(n_nodes, 1)
+        nn.init.zeros_(self.bias.weight)
+
+    def forward(self, x):                                     # x (B, L, N, C)
+        B, L, N, C = x.shape
+        z = x.permute(0, 2, 3, 1).reshape(B * N, C, L)
+        k = min(self.kernel, L)
+        pad = torch.cat([z[..., :1].expand(-1, -1, (k - 1) // 2), z, z[..., -1:].expand(-1, -1, k // 2)], dim=2)
+        trend = F.avg_pool1d(pad, k, stride=1)
+        out = self.trend(trend.reshape(B * N, -1)) + self.season((z - trend).reshape(B * N, -1))
+        return out.view(B, N) + self.bias.weight[:, 0]
+
+
+class PatchTST(nn.Module):
+    """PatchTST (Nie et al., ICLR 2023), channel-independent: every channel of every station is cut into
+    overlapping patches and encoded by one shared Transformer; a linear head over all channel encodings and a
+    station embedding gives the pH target."""
+
+    def __init__(self, n_in: int, n_nodes: int, lookback: int, patch: int = 4, stride: int = 2, d_model: int = 64,
+                 heads: int = 4, layers: int = 2, dropout: float = 0.2, d_chan: int = 16, emb: int = 8):
+        super().__init__()
+        self.patch, self.stride = patch, stride
+        self.n_patch = (max(lookback, patch) - patch) // stride + 1
+        self.embed = nn.Linear(patch, d_model)
+        self.pos = nn.Parameter(torch.randn(self.n_patch, d_model) * 0.02)
+        enc = nn.TransformerEncoderLayer(d_model, heads, 2 * d_model, dropout, batch_first=True, norm_first=True)
+        self.encoder = nn.TransformerEncoder(enc, layers, enable_nested_tensor=False)
+        self.chan = nn.Linear(self.n_patch * d_model, d_chan)
+        self.station = nn.Embedding(n_nodes, emb)
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(n_in * d_chan + emb, 64), nn.GELU(),
+                                  nn.Linear(64, 1))
+
+    def forward(self, x):
+        B, L, N, C = x.shape
+        z = x.permute(0, 2, 3, 1).reshape(B * N * C, L)
+        if L < self.patch:
+            z = F.pad(z, (self.patch - L, 0))
+        p = z.unfold(1, self.patch, self.stride)[:, : self.n_patch]          # (BNC, P, patch)
+        h = self.encoder(self.embed(p) + self.pos)
+        h = self.chan(h.reshape(B * N * C, -1)).view(B * N, -1)
+        e = self.station.weight.unsqueeze(0).expand(B, N, -1).reshape(B * N, -1)
+        return self.head(torch.cat([h, e], dim=1)).view(B, N)
+
+
+class ITransformer(nn.Module):
+    """iTransformer (Liu et al., ICLR 2024): each channel's whole lookback window is one token, and attention
+    runs across the channels of a station (plus a station token); the pooled tokens give the pH target."""
+
+    def __init__(self, n_in: int, n_nodes: int, lookback: int, d_model: int = 64, heads: int = 4, layers: int = 2,
+                 dropout: float = 0.2):
+        super().__init__()
+        self.embed = nn.Linear(lookback, d_model)
+        self.station = nn.Embedding(n_nodes, d_model)
+        enc = nn.TransformerEncoderLayer(d_model, heads, 2 * d_model, dropout, batch_first=True, norm_first=True)
+        self.encoder = nn.TransformerEncoder(enc, layers, enable_nested_tensor=False)
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear((n_in + 1) * d_model, 64), nn.GELU(),
+                                  nn.Linear(64, 1))
+
+    def forward(self, x):
+        B, L, N, C = x.shape
+        tok = self.embed(x.permute(0, 2, 3, 1).reshape(B * N, C, L))        # (BN, C, d)
+        st = self.station.weight.unsqueeze(0).expand(B, N, -1).reshape(B * N, 1, -1)
+        h = self.encoder(torch.cat([tok, st], dim=1))
+        return self.head(h.reshape(B * N, -1)).view(B, N)
+
+
+class _AVWGCN(nn.Module):
+    """Node-adaptive graph convolution of AGCRN: weights generated from node embeddings, graph learned from them."""
+
+    def __init__(self, c_in, c_out, emb, cheb_k=2):
+        super().__init__()
+        self.cheb_k = cheb_k
+        self.w = nn.Parameter(torch.empty(emb, cheb_k, c_in, c_out))
+        self.b = nn.Parameter(torch.zeros(emb, c_out))
+        nn.init.xavier_normal_(self.w)
+
+    def forward(self, x, E):                                  # x (B, N, C), E (N, emb)
+        N = E.size(0)
+        A = F.softmax(F.relu(E @ E.t()), dim=1)
+        sup = [torch.eye(N, device=x.device), A]
+        for _ in range(2, self.cheb_k):
+            sup.append(2 * A @ sup[-1] - sup[-2])
+        xg = torch.einsum("knm,bmc->bnkc", torch.stack(sup), x)
+        W = torch.einsum("nd,dkio->nkio", E, self.w)
+        return torch.einsum("bnki,nkio->bno", xg, W) + E @ self.b
+
+
+class _AGCRNCell(nn.Module):
+    def __init__(self, c_in, hidden, emb, cheb_k):
+        super().__init__()
+        self.hidden = hidden
+        self.gate = _AVWGCN(c_in + hidden, 2 * hidden, emb, cheb_k)
+        self.update = _AVWGCN(c_in + hidden, hidden, emb, cheb_k)
+
+    def forward(self, x, h, E):
+        zr = torch.sigmoid(self.gate(torch.cat([x, h], dim=-1), E))
+        z, r = torch.split(zr, self.hidden, dim=-1)
+        c = torch.tanh(self.update(torch.cat([x, z * h], dim=-1), E))
+        return r * h + (1 - r) * c
+
+
+class AGCRN(nn.Module):
+    """AGCRN (Bai et al., NeurIPS 2020): GRU whose matrix products are node-adaptive graph convolutions over a
+    graph learned from node embeddings. No fixed graph."""
+
+    def __init__(self, n_in: int, n_nodes: int, hidden: int = 64, layers: int = 2, emb: int = 10, cheb_k: int = 2,
+                 dropout: float = 0.1):
+        super().__init__()
+        self.E = nn.Parameter(torch.randn(n_nodes, emb) * 0.1)
+        self.cells = nn.ModuleList([_AGCRNCell(n_in if i == 0 else hidden, hidden, emb, cheb_k) for i in range(layers)])
+        self.drop = nn.Dropout(dropout)
+        self.head = nn.Linear(hidden, 1)
+
+    def forward(self, x):
+        B, L, N, C = x.shape
+        seq = x
+        for cell in self.cells:
+            h = x.new_zeros(B, N, cell.hidden)
+            outs = []
+            for t in range(L):
+                h = cell(seq[:, t], h, self.E)
+                outs.append(h)
+            seq = torch.stack(outs, dim=1)
+        return self.head(self.drop(seq[:, -1]))[..., 0]
+
+
+NEW_MODELS = ("DLinear", "PatchTST", "iTransformer", "AGCRN")
+
+
+def build_model(name: str, n_in: int, n_nodes: int, supports=None, lookback: int | None = None,
+                **kw) -> nn.Module:
+    name = name.replace("+Q", "")                             # "+Q" = same network with discharge input channels
+    if name == "DLinear":
+        return DLinear(n_in, n_nodes, lookback, **kw)
+    if name == "PatchTST":
+        return PatchTST(n_in, n_nodes, lookback, **kw)
+    if name == "iTransformer":
+        return ITransformer(n_in, n_nodes, lookback, **kw)
+    if name == "AGCRN":
+        return AGCRN(n_in, n_nodes, **kw)
     if name == "LSTM":
         return LSTMModel(n_in, n_nodes, **kw)
     if name == "TCN":

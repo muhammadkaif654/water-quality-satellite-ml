@@ -147,21 +147,25 @@ def main():
     res = pd.DataFrame(rows_out)
     res.to_csv(out / "tables" / "D_warning.csv", index=False, float_format="%.5f")
 
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.5), sharey=True)
-    for ax, task in zip(axes, HORIZONS):
+    # sized for 0.92\textwidth in the paper; the 1-day legend sits in the empty lower-left corner
+    fig, axes = plt.subplots(1, 3, figsize=(9.5, 3.3), sharey=True)
+    for k, (ax, task) in enumerate(zip(axes, HORIZONS)):
         for r in FIG_RULES:
             p, rc, _ = curves[task][r]
             auc = res[(res.task == task) & (res.rule == r)]["PR_AUC"].iloc[0]
-            ax.plot(rc, p, color=COLORS[r], lw=1.5, label=f"{r} (AP {auc:.2f})")
+            ax.plot(rc, p, color=COLORS[r], lw=1.5, label=f"{r.replace('Graph WaveNet', 'GWN')} (AP {auc:.2f})")
         base = res[res.task == task]["events"].iloc[0] / (cube.T - cube.n_train) / cube.N
         ax.axhline(base, color="#444", ls=":", lw=0.8)
-        ax.set_title(f"{HORIZONS[task]} day{'s' if HORIZONS[task] > 1 else ''} ahead", fontsize=9.5)
-        ax.set_xlabel("recall", fontsize=8.5)
-        ax.legend(fontsize=7, frameon=False, loc="upper right")
+        ax.set_title(f"{HORIZONS[task]} day{'s' if HORIZONS[task] > 1 else ''} ahead", fontsize=10)
+        ax.set_xlabel("recall", fontsize=9.5)
+        ax.tick_params(labelsize=8.5)
+        if k == 0:
+            ax.legend(fontsize=7.2, frameon=False, loc="lower left", bbox_to_anchor=(0.03, 0.1),
+                      handlelength=1.2, labelspacing=0.3)
+        else:
+            ax.legend(fontsize=8, frameon=False, loc="upper right")
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("precision", fontsize=8.5)
-    fig.suptitle("Abnormal-pH warnings: precision-recall on the test period (dotted = event rate)",
-                 fontsize=10.5, x=0.01, ha="left")
+    axes[0].set_ylabel("precision", fontsize=9.5)
     fig.tight_layout()
     fig.savefig(out / "figures" / "D_warning_pr.png", dpi=200)
     plt.close(fig)
