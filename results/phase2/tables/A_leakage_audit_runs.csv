@@ -1,0 +1,51 @@
+protocol,label,split,horizon,n_features,seed,model,n_test,MAE,RMSE,R2
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,42,SVR,10434,0.0061186261717607,0.0110555979157714,0.8589663035460723
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,42,GPR,10434,0.0062571874157253,0.0108735201643878,0.8635734971809222
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,42,RF,10434,0.0065957383847518,0.011571540244342,0.8454956332635071
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,42,Ensemble,10434,0.0059712825509922,0.0107832911158129,0.8658282519185837
+A1,"Published setup: 11 inputs incl. same-day pH, time split",time,0,11,42,LightGBM,10434,0.0063213212057581,0.0110362812690463,0.8594587089549783
+A2,Same as A1 but random split,random,0,11,42,SVR,7826,0.0057546795133135,0.0104053426670793,0.8737331384271768
+A2,Same as A1 but random split,random,0,11,42,GPR,7826,0.0065070287421507,0.0109388632628375,0.8604528409309884
+A2,Same as A1 but random split,random,0,11,42,RF,7826,0.0055865962829473,0.0100742282219464,0.8816413010653885
+A2,Same as A1 but random split,random,0,11,42,Ensemble,7826,0.0056344871839316,0.010115095830936,0.8806790738847481
+A2,Same as A1 but random split,random,0,11,42,LightGBM,7826,0.005725731349711,0.0099002524997835,0.8856939665516735
+A2,Same as A1 but random split,random,0,11,43,SVR,7826,0.005818907936274,0.0107819389445233,0.8682118705913677
+A2,Same as A1 but random split,random,0,11,43,GPR,7826,0.0061745163242587,0.0108901421545358,0.8655534522816704
+A2,Same as A1 but random split,random,0,11,43,RF,7826,0.0057512244314287,0.0105023567247159,0.8749579490726759
+A2,Same as A1 but random split,random,0,11,43,Ensemble,7826,0.0056703010045935,0.0104250017015862,0.8767931579029781
+A2,Same as A1 but random split,random,0,11,43,LightGBM,7826,0.0058784909629773,0.0103237294410264,0.8791752832199282
+A2,Same as A1 but random split,random,0,11,44,SVR,7826,0.0056666052344388,0.0102150538175398,0.8789570129995672
+A2,Same as A1 but random split,random,0,11,44,GPR,7826,0.0064700579981215,0.0107506568707027,0.8659310168098258
+A2,Same as A1 but random split,random,0,11,44,RF,7826,0.0055267633770539,0.009744247913546,0.8898574913869751
+A2,Same as A1 but random split,random,0,11,44,Ensemble,7826,0.0055710195400328,0.0098627839512608,0.8871614871217653
+A2,Same as A1 but random split,random,0,11,44,LightGBM,7826,0.0057853727655872,0.009739579918485,0.8899629939439537
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,42,SVR,7826,0.0058540019526332,0.0105224153331284,0.8708758451105671
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,42,GPR,7826,0.0062441673500596,0.0107863615712719,0.8643166490683505
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,42,RF,7826,0.0056848664891741,0.010226256205244,0.878042096357694
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,42,Ensemble,7826,0.005688369763465,0.0102501225904889,0.8774721730558925
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,42,LightGBM,7826,0.005784893939114,0.0100295880015641,0.8826879027940661
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,43,SVR,7826,0.0059318558377481,0.0108820225799778,0.865753861384123
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,43,GPR,7826,0.0062120278386096,0.010974255581266,0.8634685514501902
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,43,RF,7826,0.0058439002959453,0.0106083808651483,0.8724205386180403
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,43,Ensemble,7826,0.0057765845909165,0.0105663909151888,0.8734285064041617
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,43,LightGBM,7826,0.0059598906962193,0.0102804211023305,0.8801868831629619
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,44,SVR,7826,0.0057528175283787,0.0102734311068101,0.8775695797963229
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,44,GPR,7826,0.0076841973321159,0.0143962493913316,0.7595875040970743
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,44,RF,7826,0.0056753021733391,0.0100070446707021,0.8838364191376277
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,44,Ensemble,7826,0.00595068731826,0.0106085775076082,0.8694512788876333
+A3,"'No pH' by file labels (hidden pH median kept), random split",random,0,9,44,LightGBM,7826,0.005847356847673,0.0099604511489364,0.8849156328485385
+A4,"'No pH' by file labels (hidden pH median kept), time split",time,0,9,42,SVR,10434,0.0061169946509873,0.0110566054416156,0.8589405968280966
+A4,"'No pH' by file labels (hidden pH median kept), time split",time,0,9,42,GPR,10434,0.0062799371422564,0.0110510124813836,0.8590832699287584
+A4,"'No pH' by file labels (hidden pH median kept), time split",time,0,9,42,RF,10434,0.006711290650611,0.0116508045875743,0.8433716927291344
+A4,"'No pH' by file labels (hidden pH median kept), time split",time,0,9,42,Ensemble,10434,0.0060826813632652,0.0109253060868193,0.8622709206638327
+A4,"'No pH' by file labels (hidden pH median kept), time split",time,0,9,42,LightGBM,10434,0.0063587935412947,0.0110189612023335,0.8598994868588807
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,42,SVR,10434,0.0145429452190034,0.0201139383848664,0.5331765660500898
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,42,GPR,10434,0.0146024158285793,0.0201832531651579,0.5299535753762449
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,42,RF,10434,0.0131659521950092,0.0185683861514572,0.6021615661743338
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,42,Ensemble,10434,0.0134062833398381,0.0187399462786466,0.5947760540491107
+A5,"Honest soft sensor: no pH input at all, time split",time,0,9,42,LightGBM,10434,0.0130723135346919,0.0184271016565527,0.6081927376955143
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,42,SVR,10434,0.0082712800139527,0.0141007264699887,0.7705746545384977
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,42,GPR,10434,0.0082593202867307,0.0139506049655719,0.7754337430001302
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,42,RF,10434,0.0085977598500997,0.0143716087658608,0.7616752258327472
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,42,Ensemble,10434,0.0080944143617996,0.0138672693947188,0.7781086751720814
+A6,"Honest next-day forecast from day-t inputs, time split",time,1,11,42,LightGBM,10434,0.0082878545456204,0.0139679129772826,0.7748761748489399

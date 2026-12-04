@@ -227,7 +227,16 @@ data/processed/*
 results/models/*.pkl
 results/models/*.joblib
 
-# Leftovers from the earlier satellite-based dataset (local only, not part of this project)
+# Local-only data: leftovers from the earlier satellite dataset, and the USGS downloads in data/external/usgs/
+# (recreate them with python -m src.phase2.usgs and python -m src.phase2.discharge)
 data/raw/wqp/
 data/external/
 data/interim/s2_match_cache.jsonl
+
+# Local copies and tooling, not part of the submission (kept on disk, not deleted)
+/Group31_*.pdf
+/Group31_*.zip
+/.claude/
+/plans/
+/report/Group31_Phase1_code/
+/report/Group31_Phase1_code.zip

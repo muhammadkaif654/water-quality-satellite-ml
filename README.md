@@ -47,28 +47,38 @@ The file is small (~1 MB) and committed at [`data/raw/water_dataset.mat`](data/r
 
 | Phase | Goal | Deliverable | Status |
 |---|---|---|---|
-| **Phase 1** | Implement the paper's method on the same dataset and compare our results with Table 1 | Report + code | In progress |
-| **Phase 2** | Identify a limitation of the paper, implement and evaluate an extension | IEEE conference paper (≥ 6 pages) + code | Planned |
+| **Phase 1** | Implement the paper's method on the same dataset and compare our results with Table 1 | Report + code | Done |
+| **Phase 2** | Identify a limitation of the paper, implement and evaluate an extension | IEEE conference paper (11 pages) + code | Done ([how to run it](#running-phase-2)) |
 
 ## Repository structure
 
 ```
 water-quality-satellite-ml/
 ├── README.md
-├── requirements.txt          # Python dependencies
-├── configs/config.yaml       # seed, split, model hyperparameters, evaluation settings (from the paper)
+├── requirements.txt              # Python dependencies (both phases)
+├── configs/
+│   ├── config.yaml               # Phase 1: seed, split, model hyperparameters (from the paper)
+│   └── phase2.yaml               # Phase 2: seeds 42/43/44, splits, tuning grids, conformal and warning settings
 ├── data/
-│   ├── raw/water_dataset.mat # the dataset (committed)
-│   └── README.md             # dataset description
-├── src/                      # data loading, models, ensemble, evaluation, plots
-├── notebooks/                # exploration
-├── results/                  # figures, metric tables, saved models
-└── docs/references/          # base paper PDF
+│   ├── raw/water_dataset.mat     # the UCI dataset (committed)
+│   ├── station_coords.csv        # 37 stations: USGS coordinates, river basin, drainage area (committed)
+│   ├── external/usgs/            # USGS downloads (not committed; recreate with src.phase2.usgs / .discharge)
+│   └── README.md                 # dataset description
+├── src/                          # Phase 1 code (data loading, models, ensemble, evaluation, report)
+│   └── phase2/                   # Phase 2 code (one script per experiment, see "Running Phase 2")
+├── notebooks/phase2/             # 7 Kaggle GPU notebooks + KAGGLE_GUIDE.md
+├── results/
+│   ├── tables/, figures/         # Phase 1 outputs
+│   └── phase2/                   # Phase 2 outputs: tables/, figures/, predictions/, kaggle/ (GPU results)
+├── report/
+│   ├── phase1/                   # Phase 1 report source (LaTeX)
+│   └── phase2/paper/             # Phase 2 conference paper source (LaTeX)
+└── docs/references/              # base paper PDF
 ```
 
 ## Setup
 
-Requires Python 3.10+.
+Requires Python 3.10+ (tested with Python 3.14 on Windows).
 
 ```bash
 python -m venv .venv
@@ -122,11 +132,81 @@ Step 2 (`src/models.py`, `src/train_base.py`) uses the paper's settings from `co
 
 `src/data.py` loads the dataset with the paper's time-based split and provides the training-set z-score scaler used by every model. Step 1 writes `results/figures/fig2_data_overview.png`, `results/figures/fig3_preprocessing.png` and several tables in `results/tables/`. The most useful are `explore_vs_paper.csv` (our numbers next to the paper's) and `feature_label_check.csv`.
 
-> Model training and evaluation commands will be added as the next steps are built.
+## Phase 2: honest pH forecasting with basin graphs and calibrated warnings
+
+Paper: *Honest Forecasting of River pH: A Leakage Audit, Basin-Graph Networks and Calibrated Early Warnings* ([`report/phase2/paper/`](report/phase2/paper/)).
+
+Phase 1 showed that the base paper predicts pH from inputs measured on the same day. Phase 2:
+1. **verifies the dataset** against the original USGS records and corrects five feature labels, the target label and the station order;
+2. **audits leakage** with six controlled protocols. Used as a real next-day forecaster, the published ensemble is 17 % worse than persistence;
+3. **benchmarks 20 models** on honest tasks: pH 1, 3 and 7 days ahead, and a soft sensor with no pH input. The models range from persistence to Graph WaveNet (GWN) with a physical river-basin graph, Chronos, DLinear, PatchTST, iTransformer and AGCRN;
+4. **adds USGS river discharge**, a physical driver the dataset lacks;
+5. **builds calibrated intervals and early warnings**: nine interval methods, including our per-station ACI-LW, and warnings of abnormal pH and of pH outside the EPA range;
+6. **tests everything on later data**: nine unseen years (2018–2026), training data from 2010–2015, and a second variable (dissolved oxygen).
+
+Result notes for each experiment are in [`results/phase2/README.md`](results/phase2/README.md).
+
+### Running Phase 2
+
+Every script reads [`configs/phase2.yaml`](configs/phase2.yaml) and writes to `results/phase2/`. Run the commands from the repository root, in this order:
+
+```bash
+# 1. Data: download the USGS records (public API, no key; resumable), verify the dataset, build the station graph
+python -m src.phase2.usgs             # pH, DO, conductance, temperature for the 37 stations, 2010-2026
+python -m src.phase2.discharge        # daily mean river discharge (USGS 00060)
+python -m src.phase2.verify_labels    # paper Sec. IV-A: column labels, target, station order
+python -m src.phase2.graph            # basin graph, Fig. 1
+
+# 2. CPU experiments on the 2017 test period
+python -m src.phase2.audit            # Table II (leakage audit, ~10-20 min)
+python -m src.phase2.baselines        # persistence, Chen ensemble, Ridge, LightGBM (~15-25 min)
+python -m src.phase2.uncertainty      # conformal intervals for LightGBM (Table VI, Fig. 2)
+
+# 3. 2018-2026 data in the dataset's scale, and the files the Kaggle notebooks need
+python -m src.phase2.external                   # LightGBM on 2018-2026
+python -m src.phase2.external --export          # data/processed/uci733_usgs_2016_2026.npz  (notebooks 4, 5, 7)
+python -m src.phase2.external --export-history  # data/processed/usgs_2010_2026.npz         (notebook 6)
+
+# 4. GPU models on Kaggle (optional; their outputs are already committed in results/phase2/kaggle/)
+#    see notebooks/phase2/KAGGLE_GUIDE.md
+
+# 5. Merge the GPU results and run the remaining analyses
+python -m src.phase2.collect          # Tables III-IV (all models on identical test rows, DM tests)
+python -m src.phase2.uncertainty_gwn  # intervals on Graph WaveNet
+python -m src.phase2.warning          # abnormal-pH warnings, Table VII and Fig. 3
+python -m src.phase2.external --merge # GWN on 2018-2026, Table IX and Fig. 4
+python -m src.phase2.analysis         # leave-one-station-out, missing readings, basins, sensors (Tables X-XI)
+python -m src.phase2.oxygen           # dissolved oxygen as the target (Table XII)
+python -m src.phase2.hydro            # river discharge (Table V)
+python -m src.phase2.conformal_plus   # NexCP-LW and QT-LW rows of Table VI, EPA warnings (Table VIII)
+python -m src.phase2.new_models       # DM tests for the newer deep models
+
+# 6. Paper tables and figures
+python -m src.phase2.make_paper       # report/phase2/paper/tables + figures, report/phase2/phase2_overleaf.zip
+```
+
+Steps 2-6 only need the committed files and the USGS downloads from step 1, so you can rerun any of them without the GPU. To compile the paper, upload `report/phase2/phase2_overleaf.zip` to Overleaf and compile with pdfLaTeX + BibTeX. Every number in the paper's tables is read from `results/phase2/tables/*.csv` by `make_paper.py`.
+
+**GPU notebooks.** `notebooks/phase2/P2_01` … `P2_07` train the deep models: LSTM, TCN, the seven Graph WaveNet variants, Chronos-Bolt, DLinear, PatchTST, iTransformer, AGCRN, and GWN with discharge. They ran on Kaggle (NVIDIA T4 or P100), with 3 seeds per model. [`KAGGLE_GUIDE.md`](notebooks/phase2/KAGGLE_GUIDE.md) gives the setup, each notebook's runtime (10 min to about 4 h) and where to unzip the outputs. The notebooks are generated by `python -m src.phase2.make_notebooks` and embed `src/phase2/data.py`, `evaluation.py` and `deep.py` unchanged, so the GPU code is the code in this repository. We save predictions, not model weights: every prediction used in the paper is in `results/phase2/kaggle/*/`, and rerunning a notebook recreates the models.
+
+**Seeds and settings.** Seeds 42, 43 and 44 are used for every model with randomness, and the predictions of the three seeds are averaged. All choices (hyperparameters, window length, graph, conformal settings) use the 60 validation days before the test period, never the test data. The tuning grids are in `configs/phase2.yaml`, `src/phase2/baselines.py` and the notebooks' settings cells.
+
+### Code provenance
+
+All code in `src/` and `notebooks/` was developed for this project, and no code was copied from other repositories. Graph WaveNet, DLinear, PatchTST, iTransformer and AGCRN are our own PyTorch implementations from their papers (cited in the paper and in `src/phase2/deep.py`); no code was copied from the authors' repositories. Other parts rely on libraries:
+
+| Part | Library or source |
+|---|---|
+| Chronos-Bolt | Amazon's pretrained weights through the `chronos-forecasting` package, used zero-shot (installed inside notebook 2) |
+| LightGBM, Ridge, SVR, GPR, RF, metrics | `lightgbm`, `scikit-learn` |
+| Statistics | Diebold–Mariano with Newey–West variance and the circular block bootstrap: our own code in `src/phase2/evaluation.py`; Holm correction in `src/phase2/collect.py` and `new_models.py` |
+| Conformal methods | Split, Mondrian, LW, CQR, ACI, NexCP and conformal PID quantile tracking: our own code, following the cited papers |
+
+Data: UCI Water Quality Prediction (CC BY 4.0) and USGS Water Data (public domain).
 
 ## Reproducibility
 
-All experiments use a fixed random seed and the settings in [`configs/config.yaml`](configs/config.yaml), so every table and figure can be regenerated from this repository.
+Every experiment uses fixed random seeds and the settings in [`configs/config.yaml`](configs/config.yaml) (Phase 1) and [`configs/phase2.yaml`](configs/phase2.yaml) (Phase 2). Every table and figure in both reports can be regenerated from this repository with the commands above.
 
 ## References
 

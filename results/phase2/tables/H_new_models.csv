@@ -1,0 +1,49 @@
+setting,task,A,B,MAE_A,MAE_B,diff_pct,p,p_holm
+2017 test,B_h1,DLinear,GraphWaveNet-basin-fixed,0.006857,0.005938,15.473010,0.000000,0.000000
+2017 test,B_h1,PatchTST,GraphWaveNet-basin-fixed,0.006165,0.005938,3.828023,0.000002,0.000006
+2017 test,B_h1,iTransformer,GraphWaveNet-basin-fixed,0.006201,0.005938,4.440929,0.000001,0.000006
+2017 test,B_h1,AGCRN,GraphWaveNet-basin-fixed,0.006298,0.005938,6.074050,0.000000,0.000000
+2017 test,B_h1,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.005896,0.005938,-0.703977,0.050888,0.050888
+2017 test,B_h1,PatchTST,LightGBM (lags),0.006165,0.006371,-3.234910,0.000159,0.000318
+2018-2026,B_h1,DLinear,GraphWaveNet-basin-fixed,0.006569,0.005557,18.208880,0.000000,0.000000
+2018-2026,B_h1,PatchTST,GraphWaveNet-basin-fixed,0.005813,0.005557,4.605130,0.000000,0.000000
+2018-2026,B_h1,iTransformer,GraphWaveNet-basin-fixed,0.005772,0.005557,3.863115,0.000000,0.000000
+2018-2026,B_h1,AGCRN,GraphWaveNet-basin-fixed,0.006013,0.005557,8.206144,0.000000,0.000000
+2018-2026,B_h1,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.005480,0.005557,-1.383234,0.000000,0.000000
+2018-2026,B_h1,iTransformer,LightGBM (lags),0.005772,0.006100,-5.375340,0.000000,0.000000
+2017 test,B_h3,DLinear,GraphWaveNet-basin-fixed,0.010809,0.010218,5.776774,0.000001,0.000005
+2017 test,B_h3,PatchTST,GraphWaveNet-basin-fixed,0.010517,0.010218,2.921755,0.000485,0.001942
+2017 test,B_h3,iTransformer,GraphWaveNet-basin-fixed,0.010496,0.010218,2.719571,0.001952,0.005857
+2017 test,B_h3,AGCRN,GraphWaveNet-basin-fixed,0.010679,0.010218,4.506486,0.000075,0.000373
+2017 test,B_h3,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.010449,0.010218,2.257507,0.021934,0.043867
+2017 test,B_h3,iTransformer,LightGBM (lags),0.010496,0.010371,1.204593,0.217732,0.217732
+2018-2026,B_h3,DLinear,GraphWaveNet-basin-fixed,0.009830,0.009336,5.297133,0.000000,0.000000
+2018-2026,B_h3,PatchTST,GraphWaveNet-basin-fixed,0.009550,0.009336,2.296626,0.000000,0.000000
+2018-2026,B_h3,iTransformer,GraphWaveNet-basin-fixed,0.009497,0.009336,1.729253,0.000000,0.000000
+2018-2026,B_h3,AGCRN,GraphWaveNet-basin-fixed,0.010496,0.009336,12.424888,0.000000,0.000000
+2018-2026,B_h3,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.009492,0.009336,1.675482,0.000000,0.000000
+2018-2026,B_h3,iTransformer,LightGBM (lags),0.009497,0.009685,-1.943498,0.000000,0.000000
+2017 test,B_h7,DLinear,GraphWaveNet-basin-fixed,0.013032,0.012572,3.660229,0.011601,0.058004
+2017 test,B_h7,PatchTST,GraphWaveNet-basin-fixed,0.012875,0.012572,2.405349,0.087708,0.263124
+2017 test,B_h7,iTransformer,GraphWaveNet-basin-fixed,0.012912,0.012572,2.703494,0.052990,0.211960
+2017 test,B_h7,AGCRN,GraphWaveNet-basin-fixed,0.014417,0.012572,14.676284,0.000000,0.000000
+2017 test,B_h7,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.012481,0.012572,-0.723076,0.344222,0.559116
+2017 test,B_h7,PatchTST,LightGBM (lags),0.012875,0.012683,1.508379,0.279558,0.559116
+2018-2026,B_h7,DLinear,GraphWaveNet-basin-fixed,0.011715,0.011632,0.714518,0.163674,0.654695
+2018-2026,B_h7,PatchTST,GraphWaveNet-basin-fixed,0.011697,0.011632,0.560076,0.355001,1.000000
+2018-2026,B_h7,iTransformer,GraphWaveNet-basin-fixed,0.011658,0.011632,0.221799,0.654828,1.000000
+2018-2026,B_h7,AGCRN,GraphWaveNet-basin-fixed,0.012887,0.011632,10.784824,0.000000,0.000000
+2018-2026,B_h7,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.011606,0.011632,-0.226612,0.526855,1.000000
+2018-2026,B_h7,iTransformer,LightGBM (lags),0.011658,0.011951,-2.452602,0.000000,0.000000
+2017 test,C_soft,DLinear,GraphWaveNet-basin-fixed,0.014605,0.013905,5.037730,0.000887,0.002661
+2017 test,C_soft,PatchTST,GraphWaveNet-basin-fixed,0.013357,0.013905,-3.937218,0.000133,0.000534
+2017 test,C_soft,iTransformer,GraphWaveNet-basin-fixed,0.014607,0.013905,5.050264,0.000007,0.000039
+2017 test,C_soft,AGCRN,GraphWaveNet-basin-fixed,0.013999,0.013905,0.674357,0.256966,0.330005
+2017 test,C_soft,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.012986,0.013905,-6.606701,0.000043,0.000217
+2017 test,C_soft,PatchTST,LightGBM (lags),0.013357,0.013078,2.137543,0.165003,0.330005
+2018-2026,C_soft,DLinear,GraphWaveNet-basin-fixed,0.014351,0.013201,8.709964,0.000000,0.000000
+2018-2026,C_soft,PatchTST,GraphWaveNet-basin-fixed,0.013267,0.013201,0.498814,0.277936,0.277936
+2018-2026,C_soft,iTransformer,GraphWaveNet-basin-fixed,0.013825,0.013201,4.731472,0.000000,0.000000
+2018-2026,C_soft,AGCRN,GraphWaveNet-basin-fixed,0.013814,0.013201,4.647939,0.000000,0.000000
+2018-2026,C_soft,GraphWaveNet-basin-fixed+Q,GraphWaveNet-basin-fixed,0.013474,0.013201,2.065308,0.000019,0.000057
+2018-2026,C_soft,PatchTST,LightGBM (lags),0.013267,0.013577,-2.284605,0.006501,0.013002

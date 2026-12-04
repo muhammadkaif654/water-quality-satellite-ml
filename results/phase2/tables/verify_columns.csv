@@ -1,0 +1,13 @@
+column,file_label,usgs_match,day_offset,median_r,min_r,second_best,second_r
+col0,cond_max,specific_conductance max,0,0.9999,0.7900,specific_conductance mean (+0),0.8442
+col1,pH_max,pH min,0,0.9957,0.8768,pH median (+0),0.8777
+col2,pH_min,specific_conductance min,0,1.0000,0.9743,specific_conductance mean (+0),0.8858
+col3,cond_min,specific_conductance mean,0,1.0000,0.8213,specific_conductance min (+0),0.8856
+col4,cond_mean,dissolved_oxygen max,0,1.0000,0.9871,dissolved_oxygen mean (+0),0.9798
+col5,DO_max,pH median,0,0.9951,0.8770,pH min (+0),0.8828
+col6,DO_mean,dissolved_oxygen mean,0,1.0000,0.9901,dissolved_oxygen min (+0),0.9864
+col7,DO_min,dissolved_oxygen min,0,1.0000,0.9916,dissolved_oxygen mean (+0),0.9859
+col8,temp_mean,temperature mean,0,1.0000,0.9997,temperature min (+0),0.9974
+col9,temp_min,temperature min,0,1.0000,0.9957,temperature mean (+0),0.9974
+col10,temp_max,temperature max,0,1.0000,0.9997,temperature mean (+0),0.9967
+target,pH (median),pH max,0,0.9962,0.8886,pH median (+0),0.8631

@@ -11,6 +11,12 @@ xgboost>=2.0
 torch>=2.2           # CPU build is enough: pip install torch --index-url https://download.pytorch.org/whl/cpu
 pytorch-tabnet>=4.1
 
+# Phase 2
+requests>=2.31       # USGS Water Data API downloads (src/phase2/usgs.py, discharge.py)
+nbformat>=5.9        # builds the Kaggle notebooks (src/phase2/make_notebooks.py)
+reportlab>=4.0       # optional: team overview and proposal PDFs (src/phase2/make_overview.py, make_proposal.py)
+# chronos-forecasting>=1.5 is installed inside Kaggle notebook 2 (P2_02); not needed locally
+
 # Plots
 matplotlib>=3.8
 seaborn>=0.13

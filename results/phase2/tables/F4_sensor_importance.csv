@@ -1,0 +1,15 @@
+task,experiment,MAE,change_pct,change_sd
+C_soft,all sensors,0.01308,0.00000,
+C_soft,without temperature,0.01336,2.15838,
+C_soft,only temperature,0.01701,30.05824,
+C_soft,without dissolved oxygen,0.01489,13.87031,
+C_soft,only dissolved oxygen,0.01521,16.26655,
+C_soft,without conductance,0.01467,12.16706,
+C_soft,only conductance,0.01486,13.66287,
+B_h1,shuffle past pH (max) and its averages,0.02455,285.38375,1.10953
+B_h1,shuffle pH min and median columns,0.00796,24.88768,0.41236
+B_h1,shuffle temperature,0.00642,0.75292,0.06530
+B_h1,shuffle dissolved oxygen,0.00643,0.99977,0.03742
+B_h1,shuffle conductance,0.00734,15.26493,0.37706
+B_h1,shuffle season (day of year),0.00637,-0.02128,0.05654
+B_h1,shuffle station identity,0.00712,11.77095,0.44724

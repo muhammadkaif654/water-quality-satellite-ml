@@ -1,0 +1,26 @@
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & 1 day & 3 days & 7 days & Soft sensor \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Trained on 2016--17 (705 UCI days)}} \\
+LightGBM (lags) & +7.5 & +8.5 & +10.8 & +20.3 \\
+DLinear & +0.4 & +7.1 & +12.6 & +15.7 \\
+PatchTST & +11.8 & +9.8 & +12.7 & +22.1 \\
+iTransformer & +12.5 & +10.3 & +13.0 & +18.8 \\
+AGCRN (learned graph) & +8.8 & +0.8 & +3.8 & +18.9 \\
+GWN, no graph & +13.8 & +11.0 & +13.7 & +22.0 \\
+GWN, basin graph (fixed) & +15.7 & +11.8 & +13.2 & +22.5 \\
+GWN, basin + learned & +15.5 & +6.4 & +11.8 & +21.1 \\
+GWN, flow graph (fixed) & +14.9 & +11.9 & +12.5 & +21.9 \\
+GWN, flow + learned & +15.3 & +7.4 & +11.7 & +20.6 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Trained on 2010--17 USGS records}} \\
+LightGBM (lags) & +11.0 & +10.9 & +13.6 & \textbf{+28.4} \\
+GWN, basin graph (fixed) & \textbf{+18.6} & \textbf{+13.3} & \textbf{+15.8} & +25.9 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{90\,\% interval coverage, 2018--2026 (target 0.90)}} \\
+Split conformal, LightGBM & 0.86 & 0.86 & 0.86 & 0.87 \\
+ACI-LW, LightGBM & 0.90 & 0.90 & 0.90 & 0.90 \\
+ACI-LW, GWN (basin) & 0.90 & 0.90 & 0.90 & 0.90 \\
+\bottomrule
+\end{tabular}

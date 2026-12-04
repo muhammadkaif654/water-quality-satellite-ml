@@ -1,0 +1,27 @@
+{
+ "LSTM": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "small"
+ },
+ "TCN": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "base"
+ },
+ "GraphWaveNet": {
+  "lr": 0.001,
+  "lookback": 30,
+  "size": "base"
+ },
+ "GraphWaveNet-adaptive-only": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "base"
+ },
+ "GraphWaveNet-no-graph": {
+  "lr": 0.001,
+  "lookback": 14,
+  "size": "small"
+ }
+}

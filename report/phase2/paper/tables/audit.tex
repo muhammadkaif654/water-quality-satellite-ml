@@ -1,0 +1,14 @@
+\begin{tabular}{@{}llccr@{}}
+\toprule
+ & Evaluation protocol & MAE$\times10^3$ & $R^2$ & $\Delta$\% \\
+\midrule
+A1 & Published: same-day pH inputs, time split & 5.97 & 0.866 & 0.0 \\
+A2 & A1 with a random split & 5.62 & 0.882 & $-$5.8 \\
+A3 & ``No pH'' by file labels, random split & 5.81 & 0.873 & $-$2.8 \\
+A4 & ``No pH'' by file labels, time split & 6.08 & 0.862 & +1.9 \\
+A5 & No pH input at all (honest soft sensor) & 13.41 & 0.595 & +124.5 \\
+A6 & Next-day forecast from day-$t$ inputs & 8.09 & 0.778 & +35.6 \\
+\midrule
+ & Persistence, $\hat y_{t+1}=y_t$ & 6.89 & -- & +15.3 \\
+\bottomrule
+\end{tabular}

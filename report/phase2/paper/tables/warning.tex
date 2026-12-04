@@ -1,0 +1,15 @@
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Rule (1 day ahead) & PR-AUC & Rec. & Rec.\ new & Prec. & FA/30d \\
+\midrule
+Today already abnormal & 0.53 & 0.60 & 0.00 & 0.61 & 0.9 \\
+LightGBM point forecast & 0.62 & 0.57 & 0.20 & 0.59 & 0.9 \\
+LightGBM ACI-LW interval & 0.43 & 0.97 & 0.92 & 0.21 & 8.2 \\
+LightGBM conformal prob.\ $\geq0.25$ & 0.62 & 0.79 & 0.55 & 0.42 & 2.5 \\
+LightGBM classifier & 0.52 & 0.90 & 0.75 & 0.30 & 4.7 \\
+\midrule
+GWN point forecast & 0.66 & 0.70 & 0.35 & 0.61 & 1.0 \\
+GWN ACI-LW interval & 0.44 & 0.97 & 0.92 & 0.20 & 8.8 \\
+GWN conformal prob.\ $\geq0.25$ & \textbf{0.67} & 0.84 & 0.62 & 0.42 & 2.5 \\
+\bottomrule
+\end{tabular}
