@@ -62,7 +62,8 @@
           <div class="grid g3 mt">
             <div class="card span2"><h3>Network snapshot <span class="tag g tagx" id="oSnapDate"></span></h3>
               <div class="cs">Abnormal-pH probability for every station on the selected replay day (Graph WaveNet conformal probability, ${RI.key() === "h0" ? "same day" : "forecast"}). Change the day in the top bar.</div>
-              <div class="chart" id="oSnap" style="height:300px"></div></div>
+              <div class="sevsum" id="oSevSum"></div>
+              <div class="chart" id="oSnap" style="height:290px"></div></div>
             <div class="card"><h3>Early warning, 1 day ahead</h3><div class="cs">Conformal probability with the paper's 0.25 alarm threshold, 2017 test period.</div>
               <div class="grid g2" style="gap:10px">
                 ${mini("Abnormal days caught", warn ? Math.round(warn.recall * 100) + "%" : "–")}
@@ -86,7 +87,9 @@
       ["soft", "Soft Sensor", "Simulate a failed pH probe and estimate pH without it."],
       ["external", "External Validation", "Nine more years of USGS data, no retraining."],
       ["research", "Research & Methods", "The story from leakage to honest forecasting."]];
-    $("#oNav").innerHTML = nav.map(([v, t, d], i) => `<div class="card kpi" data-go="${v}" style="cursor:pointer"><div class="l">${String(i + 2).padStart(2, "0")}</div><h3 style="margin-top:8px">${t}</h3><div class="cs" style="margin-bottom:0">${d}</div></div>`).join("");
+    // each card reuses its page's sidebar icon, so the two read as the same place
+    const navIcon = v => { const i = document.querySelector(`.nav-i[data-view="${v}"] svg`); return i ? i.outerHTML : ""; };
+    $("#oNav").innerHTML = nav.map(([v, t, d], i) => `<div class="card kpi navcard" data-go="${v}"><div class="l"><span class="ico">${navIcon(v)}</span><span class="n">${String(i + 2).padStart(2, "0")}</span></div><h3 style="margin-top:12px">${t}</h3><div class="cs" style="margin-bottom:0">${d}</div><span class="go" aria-hidden="true">→</span></div>`).join("");
     $$("[data-go]", el).forEach(b => b.addEventListener("click", () => RI.show(b.dataset.go)));
 
     // wheel over the 3D hero scrolls the page (the scene does not zoom here)
@@ -114,7 +117,7 @@
         <div class="fact"><div class="k">Forecast · ${state.h} d</div><div class="v" style="color:${RI.phHex(p)}">${RI.fmt(p)}<small>GWN basin</small></div></div>
         <div class="fact w2"><div class="k">90 % interval (ACI-LW, GWN adaptive)</div><div class="v">${iv ? iv.lo.toFixed(2) + " – " + iv.hi.toFixed(2) : "–"}<small>pH</small></div></div>
       </div>
-      <div class="sev mt ${stt.level}"><span class="pip"></span>${stt.sev ? stt.sev.name : "No data"}<span class="why">${stt.why}</span></div>
+      <div class="sev mt ${stt.level}"><span class="pip">${RI.sevIcon(stt.level, 16)}</span>${stt.sev ? stt.sev.name : "No data"}<span class="why">${stt.why}</span></div>
       <button class="btn p mt" style="width:100%;justify-content:center" id="oOpen">Open station in River Network</button>`;
     c.classList.add("show");
     $("#oClose").onclick = () => c.classList.remove("show");
@@ -126,13 +129,17 @@
     if (!snapChart) return;
     const list = S.map((st, s) => ({ s, ...RI.statusOf(s, "gwnA") })).filter(a => !state.basin || S[a.s].basinKey === state.basin).sort((a, b) => (b.p ?? -1) - (a.p ?? -1));
     $("#oSnapDate").textContent = RI.fmtDate(RI.target()) + (state.basin ? " · " + state.basin : "");
+    const cnt = {}; list.forEach(a => cnt[a.level] = (cnt[a.level] || 0) + 1);
+    $("#oSevSum").innerHTML = RI.SEV.map(x => `<div class="sevpill" style="--c:${x.color}">${RI.sevIcon(x.id, 16)}<b class="num">${cnt[x.id] || 0}</b><span>${x.name}<small>${x.desc}</small></span></div>`).join("");
     snapChart.setOption({
       grid: { left: 8, right: 16, top: 16, bottom: 4, containLabel: true },
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: ps => { const a = list[ps[0].dataIndex]; return `<b>${RI.esc(S[a.s].name)}</b><br>${S[a.s].basinKey} basin<br>` + RI.charts.tipRow(a.sev ? a.sev.color : "#5f748a", a.sev ? a.sev.name : "No data", a.p == null ? "–" : Math.round(a.p * 100) + "%"); } },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: ps => { const a = list[ps[0].dataIndex]; return `<b>${RI.esc(S[a.s].name)}</b><br>${S[a.s].basinKey} basin<br>` + RI.charts.tipRow(a.sev ? a.sev.color : "#5f7f7a", a.sev ? a.sev.name : "No data", a.p == null ? "–" : Math.round(a.p * 100) + "%"); } },
       xAxis: { type: "category", data: list.map(a => S[a.s].name.replace(/ (At|Near|Nr|Abv|Below|Blw) .*/i, "").slice(0, 18)), axisLabel: { rotate: 55, fontSize: 9.5, interval: 0 } },
       yAxis: { type: "value", max: 1, axisLabel: { formatter: v => Math.round(v * 100) + "%" }, name: "P(abnormal)", nameTextStyle: { padding: [0, 0, 0, 30] } },
-      series: [{ type: "bar", data: list.map(a => ({ value: a.p, itemStyle: { color: a.sev ? a.sev.color : "#33465b", borderRadius: [4, 4, 0, 0] } })), barMaxWidth: 16,
-        markLine: { symbol: "none", silent: true, lineStyle: { color: "#fb923c", type: "dashed" }, label: { color: "#fb923c", formatter: "alarm 0.25", position: "insideEndTop" }, data: [{ yAxis: .25 }] } }],
+      series: [{ type: "bar", data: list.map(a => ({ value: a.p, itemStyle: { color: a.sev ? a.sev.color : "#2f4744", borderRadius: [4, 4, 0, 0] } })), barMaxWidth: 16,
+        // faint severity zones behind the bars, so a bar's level reads from its height as well as its colour
+        markArea: { silent: true, data: RI.SEV.map(x => [{ yAxis: x.lo, itemStyle: { color: x.color, opacity: .05 } }, { yAxis: Math.min(1, x.hi) }]) },
+        markLine: { symbol: "none", silent: true, lineStyle: { color: "#f5792a", type: "dashed" }, label: { color: "#f5792a", formatter: "alarm 0.25", position: "insideEndTop" }, data: [{ yAxis: .25 }] } }],
     }, true);
     snapChart.off("click"); snapChart.on("click", p => { RI.set({ station: list[p.dataIndex].s }, ["station"]); RI.show("network"); });
   }

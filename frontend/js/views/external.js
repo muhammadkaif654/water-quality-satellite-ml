@@ -22,7 +22,7 @@
         <div class="card"><h3>Why testing on future years matters</h3>
           <div class="step mt"><div class="n">RANDOM SPLIT</div><h4>Neighboring days leak</h4><p>Test days sit between training days, so a model can interpolate. The published setup scores R² ≈ ${(() => { const r = RI.one("audit", x => x.protocol === "A2" && x.model === "Ensemble"); return r ? r.R2_mean.toFixed(2) : "0.88"; })()} this way.</p></div>
           <div class="step mt"><div class="n">ONE TIME SPLIT</div><h4>A single season</h4><p>The 2017 test covers nine months of one year: a fair test, but a narrow one.</p></div>
-          <div class="step mt" style="border-color:rgba(34,211,238,.35)"><div class="n">NINE FUTURE YEARS</div><h4>Real deployment</h4><p>Train once, then forecast 2018–2026 as an agency would: drought years, floods and sensor changes included.</p></div></div>
+          <div class="step mt" style="border-color:rgba(0,229,212,.35)"><div class="n">NINE FUTURE YEARS</div><h4>Real deployment</h4><p>Train once, then forecast 2018–2026 as an agency would: drought years, floods and sensor changes included.</p></div></div>
       </div>
       <div class="card mt" id="eYearCard"><h3>Year-by-year skill <span class="tag g tagx" id="eYearTag"></span></h3>
         <div class="cs">Skill over persistence (soft sensor: over the station mean) in each unseen year. Graph WaveNet stays ahead every year; more training history (2010–17) lifts both models.</div>
@@ -62,8 +62,8 @@
       tooltip: { trigger: "axis", valueFormatter: v => v == null ? "–" : RI.pct(v) },
       xAxis: { type: "category", data: YRS, boundaryGap: false },
       yAxis: { type: "value", axisLabel: { formatter: v => v + "%" }, name: "skill", nameLocation: "middle", nameGap: 38 },
-      series: [s("Graph WaveNet basin · trained 2010–17", by("GraphWaveNet-basin-fixed 2010-2017"), "#2dd4bf", 3),
-        s("Graph WaveNet basin · trained 2016–17", by("GraphWaveNet-basin-fixed"), "#22d3ee", 2.4),
+      series: [s("Graph WaveNet basin · trained 2010–17", by("GraphWaveNet-basin-fixed 2010-2017"), "#4fbfb0", 3),
+        s("Graph WaveNet basin · trained 2016–17", by("GraphWaveNet-basin-fixed"), "#00e5d4", 2.4),
         s("LightGBM · trained 2010–17", lgh, "#c4b5fd", 1.8, true), s("LightGBM · trained 2016–17", by("LightGBM (lags)"), "#a78bfa", 1.8),
         { name: task === "C_soft" ? "Station mean (reference)" : "Persistence (reference)", type: "line", data: YRS.map(() => 0), symbol: "none", lineStyle: { color: "#94a3b8", type: "dashed", width: 1.2 }, itemStyle: { color: "#94a3b8" } }],
     }, true);
@@ -80,8 +80,8 @@
       xAxis: { type: "category", data: T.map(t => TN[t]) },
       yAxis: { type: "value", axisLabel: { formatter: v => v + "%" } },
       series: [
-        { name: "GWN · 2017 test", type: "bar", barMaxWidth: 18, itemStyle: { color: "rgba(34,211,238,.45)", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("main", t, "GraphWaveNet-basin-fixed")) },
-        { name: "GWN · 2018–26", type: "bar", barMaxWidth: 18, itemStyle: { color: "#22d3ee", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("ext", t, "GraphWaveNet-basin-fixed")) },
+        { name: "GWN · 2017 test", type: "bar", barMaxWidth: 18, itemStyle: { color: "rgba(0,229,212,.45)", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("main", t, "GraphWaveNet-basin-fixed")) },
+        { name: "GWN · 2018–26", type: "bar", barMaxWidth: 18, itemStyle: { color: "#00e5d4", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("ext", t, "GraphWaveNet-basin-fixed")) },
         { name: "LightGBM · 2017 test", type: "bar", barMaxWidth: 18, itemStyle: { color: "rgba(167,139,250,.45)", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("main", t, "LightGBM (lags)")) },
         { name: "LightGBM · 2018–26", type: "bar", barMaxWidth: 18, itemStyle: { color: "#a78bfa", borderRadius: [4, 4, 0, 0] }, data: T.map(t => val("ext", t, "LightGBM (lags)")) },
       ],
@@ -95,9 +95,9 @@
       tooltip: { trigger: "axis", valueFormatter: v => v == null ? "–" : v.toFixed(1) + "%" },
       xAxis: { type: "category", data: YRS },
       yAxis: { type: "value", min: v => Math.min(80, Math.floor(v.min - 1)), max: 95, axisLabel: { formatter: v => v + "%" } },
-      series: [{ name: "ACI-LW", type: "bar", barMaxWidth: 14, itemStyle: { color: "#22d3ee", borderRadius: [3, 3, 0, 0] }, data: c("ACI-LW") },
-        { name: "Split conformal", type: "bar", barMaxWidth: 14, itemStyle: { color: "#f87171", borderRadius: [3, 3, 0, 0] }, data: c("Split"),
-          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6eef6", type: "dashed" }, label: { formatter: "90 %", color: "#c4d3e2" }, data: [{ yAxis: 90 }] } }],
+      series: [{ name: "ACI-LW", type: "bar", barMaxWidth: 14, itemStyle: { color: "#00e5d4", borderRadius: [3, 3, 0, 0] }, data: c("ACI-LW") },
+        { name: "Split conformal", type: "bar", barMaxWidth: 14, itemStyle: { color: "#d42f4f", borderRadius: [3, 3, 0, 0] }, data: c("Split"),
+          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6f2f0", type: "dashed" }, label: { formatter: "90 %", color: "#c2d8d4" }, data: [{ yAxis: 90 }] } }],
     }, true);
   }
   function doTable() {

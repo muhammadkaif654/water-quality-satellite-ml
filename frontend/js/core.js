@@ -60,12 +60,22 @@
   /* ---------------------------------------------------------------- severity */
   // Severity comes from the conformal abnormal-pH probability. The paper raises an alarm at p >= 0.25.
   const SEV = [
-    { id: "healthy", name: "Healthy", lo: 0, hi: .10, color: "#34d399", desc: "p < 0.10" },
-    { id: "watch", name: "Watch", lo: .10, hi: .25, color: "#fbbf24", desc: "0.10 ≤ p < 0.25" },
-    { id: "warning", name: "Warning", lo: .25, hi: .50, color: "#fb923c", desc: "0.25 ≤ p < 0.50 · alarm" },
-    { id: "critical", name: "Critical", lo: .50, hi: 1.01, color: "#f87171", desc: "p ≥ 0.50 · alarm" },
+    { id: "healthy", name: "Healthy", lo: 0, hi: .10, color: "#22b45a", desc: "p < 0.10" },
+    { id: "watch", name: "Watch", lo: .10, hi: .25, color: "#f2d02c", desc: "0.10 ≤ p < 0.25" },
+    { id: "warning", name: "Warning", lo: .25, hi: .50, color: "#f5792a", desc: "0.25 ≤ p < 0.50 · alarm" },
+    { id: "critical", name: "Critical", lo: .50, hi: 1.01, color: "#d42f4f", desc: "p ≥ 0.50 · alarm" },
   ];
   const sevOfP = p => p == null ? null : SEV.find(x => p >= x.lo && p < x.hi) || SEV[3];
+  // Each level has its own shape too, so the scale never relies on colour alone:
+  // healthy = circle + tick, watch = circle + eye dot, warning = triangle + !, critical = octagon + !
+  const SEV_ICON = {
+    healthy: c => `<circle cx="12" cy="12" r="10" fill="${c}"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#04130f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    watch: c => `<circle cx="12" cy="12" r="10" fill="${c}"/><circle cx="12" cy="12" r="3.4" fill="#04130f"/>`,
+    warning: c => `<path d="M12 2.5l10.5 18.5H1.5z" fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v5.5" stroke="#04130f" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="#04130f"/>`,
+    critical: c => `<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="${c}"/><path d="M12 6.5v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.4" fill="#fff"/>`,
+    none: () => `<circle cx="12" cy="12" r="9" fill="none" stroke="#5f7f7a" stroke-width="2" stroke-dasharray="3 3"/>`,
+  };
+  const sevIcon = (id, size = 14) => { const x = SEV.find(v => v.id === id); return `<svg class="sevi" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${(SEV_ICON[id] || SEV_ICON.none)(x ? x.color : "")}</svg>`; };
   function statusOf(s, m = state.model, tgt = target(), k = key()) {
     const iv = interval(ivModel(m), tgt, s, k), sev = sevOfP(iv && iv.p);
     if (!sev) return { level: "none", sev: null, p: null, why: "no probability for this day" };
@@ -73,11 +83,13 @@
   }
 
   /* ---------------------------------------------------------------- colours */
-  const STOPS = [[6.0, "#ff7a45"], [6.5, "#ffc04d"], [7.0, "#34d399"], [7.4, "#22d3ee"], [7.8, "#3d8bff"], [8.3, "#7a5cff"], [9.0, "#c04dff"]];
+  // Diverging pH scale: acidic (rose) <- calm water teal around neutral pH 7-7.5 -> alkaline (blue, then indigo).
+  // Normal rivers read as water in the team palette; unusual pH stands out at either end.
+  const STOPS = [[6.0, "#f0508c"], [6.5, "#c98aa4"], [7.0, "#5fbfb2"], [7.5, "#4fb8c4"], [8.0, "#3f9be6"], [8.5, "#3d7ff0"], [9.0, "#5a62e8"]];
   const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const rgb2hex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
   function phHex(ph) {
-    if (ph == null) return "#5f748a";
+    if (ph == null) return "#4d625f";
     if (ph <= STOPS[0][0]) return STOPS[0][1];
     for (let i = 1; i < STOPS.length; i++) if (ph <= STOPS[i][0]) {
       const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], t = (ph - a) / (b - a), A = hex2rgb(ca), B = hex2rgb(cb);
@@ -88,13 +100,13 @@
   const phGradient = () => `linear-gradient(90deg,${STOPS.map(([p, c]) => `${c} ${((p - 6) / 3 * 100).toFixed(1)}%`).join(",")})`;
   const phCategory = ph => ph == null ? "no data" : ph < 6.5 ? "Acidic" : ph < 7.5 ? "Near neutral" : ph < 8.5 ? "Slightly alkaline" : "Alkaline";
   const BASINS = {
-    Savannah: { color: "#60a5fa", note: "8 tidal stations" }, Ogeechee: { color: "#a78bfa", note: "1 station" },
-    Altamaha: { color: "#2dd4bf", note: "14 stations" }, Apalachicola: { color: "#e879f9", note: "14 stations" },
+    Savannah: { color: "#2f86ea", note: "8 tidal stations" }, Ogeechee: { color: "#e5527a", note: "1 station" },
+    Altamaha: { color: "#b8961a", note: "14 stations" }, Apalachicola: { color: "#b8a6ee", note: "14 stations" },
   };
-  const basinColor = b => (BASINS[b] || {}).color || "#8ea3b8";
+  const basinColor = b => (BASINS[b] || {}).color || "#8eaba6";
   const MODELS = {
-    gwn: { name: "Graph WaveNet · basin graph", short: "GWN basin", desc: "Main model: past days + stations in the same river basin", color: "#22d3ee" },
-    gwnA: { name: "Graph WaveNet · adaptive graph", short: "GWN adaptive", desc: "Learned station graph; carries ACI-LW intervals and warnings", color: "#67e8f9" },
+    gwn: { name: "Graph WaveNet · basin graph", short: "GWN basin", desc: "Main model: past days + stations in the same river basin", color: "#00e5d4" },
+    gwnA: { name: "Graph WaveNet · adaptive graph", short: "GWN adaptive", desc: "Learned station graph; carries ACI-LW intervals and warnings", color: "#b2eee5" },
     lgbm: { name: "LightGBM + ACI-LW", short: "LightGBM", desc: "Tuned gradient-boosted trees with adaptive conformal range", color: "#a78bfa" },
     chronos: { name: "Chronos-Bolt (small)", short: "Chronos", desc: "Pre-trained foundation model, zero-shot", color: "#93c5fd" },
     chen: { name: "Base-paper ensemble", short: "Chen ensemble", desc: "SVR + GPR + RF (Chen et al. 2026)", color: "#f9a8d4" },
@@ -201,7 +213,7 @@
   window.RI = {
     D, S, R, N, T0, H0, NT, TLAST, PH, state, set, on, emit, key, horizon, target, originRange, clampOrigin,
     obsPH, sensor, pred, interval, ivModel, isAbnormal, dateOf, dayOf, SEV, sevOfP, statusOf,
-    phHex, phGradient, phCategory, BASINS, basinColor, MODELS, modelsFor,
+    phHex, phGradient, phCategory, BASINS, basinColor, MODELS, modelsFor, sevIcon,
     fmt, pct, fmtDate, taskOf, esc, $, $$, countUp, stationPicker, seg, makeExpandable, footerHTML, rows, one,
     reducedMotion, views: {}, scene: null,
   };

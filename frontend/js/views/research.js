@@ -68,19 +68,19 @@
     cC && cC.setOption({ grid: { left: 8, right: 60, top: 10, bottom: 20, containLabel: true }, tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v.toFixed(4) + " pH" },
       xAxis: { type: "value", name: "MAE (pH)", nameLocation: "middle", nameGap: 26 },
       yAxis: { type: "category", data: ["Published task (same-day pH)", "Persistence, next day", "Published ensemble, next day"] },
-      series: [{ type: "bar", barMaxWidth: 20, data: [a1, per, a6].map((r, i) => ({ value: r ? +(r.MAE_mean * RI.PH).toFixed(4) : null, itemStyle: { color: ["#64748b", "#94a3b8", "#f87171"][i], borderRadius: [0, 4, 4, 0] } })),
-        label: { show: true, position: "right", color: "#c4d3e2", fontSize: 11, formatter: p => p.value.toFixed(3) } }] });
+      series: [{ type: "bar", barMaxWidth: 20, data: [a1, per, a6].map((r, i) => ({ value: r ? +(r.MAE_mean * RI.PH).toFixed(4) : null, itemStyle: { color: ["#64748b", "#94a3b8", "#d42f4f"][i], borderRadius: [0, 4, 4, 0] } })),
+        label: { show: true, position: "right", color: "#c2d8d4", fontSize: 11, formatter: p => p.value.toFixed(3) } }] });
     if (cE) { const rows = ["Split", "LW", "Rolling-LW", "ACI-LW"].map(m => RI.one("gwnExtConf", r => r.task === "B_h1" && r.method === m && r.year === "all"));
       cE.setOption({ grid: { left: 44, right: 10, top: 30, bottom: 24 }, legend: { top: 0 }, tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v == null ? "–" : v.toFixed(1) + "%" },
         xAxis: { type: "category", data: ["Split", "LW", "Rolling-LW", "ACI-LW"] }, yAxis: { type: "value", min: 40, max: 100, axisLabel: { formatter: v => v + "%" } },
-        series: [{ name: "Overall", type: "bar", barMaxWidth: 20, itemStyle: { color: "#22d3ee", borderRadius: [4, 4, 0, 0] }, data: rows.map(r => r ? +(r.coverage * 100).toFixed(1) : null) },
-          { name: "Worst station", type: "bar", barMaxWidth: 20, itemStyle: { color: "#f87171", borderRadius: [4, 4, 0, 0] }, data: rows.map(r => r && r.worst_station_coverage != null ? +(r.worst_station_coverage * 100).toFixed(1) : null),
-            markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6eef6", type: "dashed" }, label: { formatter: "90 %", color: "#c4d3e2" }, data: [{ yAxis: 90 }] } }] }); }
+        series: [{ name: "Overall", type: "bar", barMaxWidth: 20, itemStyle: { color: "#00e5d4", borderRadius: [4, 4, 0, 0] }, data: rows.map(r => r ? +(r.coverage * 100).toFixed(1) : null) },
+          { name: "Worst station", type: "bar", barMaxWidth: 20, itemStyle: { color: "#d42f4f", borderRadius: [4, 4, 0, 0] }, data: rows.map(r => r && r.worst_station_coverage != null ? +(r.worst_station_coverage * 100).toFixed(1) : null),
+            markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6f2f0", type: "dashed" }, label: { formatter: "90 %", color: "#c2d8d4" }, data: [{ yAxis: 90 }] } }] }); }
     if (cF) { const yrs = ["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"];
       const by = m => yrs.map(y => { const r = RI.one("extYear", x => x.task === "B_h1" && x.model === m && String(x.year) === y); return r ? +r.skill_pct.toFixed(1) : null; });
       cF.setOption({ grid: { left: 40, right: 10, top: 30, bottom: 24 }, legend: { top: 0 }, tooltip: { trigger: "axis", valueFormatter: v => v == null ? "–" : RI.pct(v) },
         xAxis: { type: "category", data: yrs, boundaryGap: false }, yAxis: { type: "value", axisLabel: { formatter: v => v + "%" } },
-        series: [{ name: "Graph WaveNet basin", type: "line", data: by("GraphWaveNet-basin-fixed"), lineStyle: { color: "#22d3ee", width: 2.6 }, itemStyle: { color: "#22d3ee" }, areaStyle: { color: "rgba(34,211,238,.1)" } },
+        series: [{ name: "Graph WaveNet basin", type: "line", data: by("GraphWaveNet-basin-fixed"), lineStyle: { color: "#00e5d4", width: 2.6 }, itemStyle: { color: "#00e5d4" }, areaStyle: { color: "rgba(0,229,212,.1)" } },
           { name: "LightGBM", type: "line", data: by("LightGBM (lags)"), lineStyle: { color: "#a78bfa", width: 1.8 }, itemStyle: { color: "#a78bfa" } }] }); }
     // stage 2: mislabelled columns
     $("#rB").innerHTML = `<table class="t"><thead><tr><th>Column</th><th>File label</th><th>Actually (USGS)</th><th class="n">r</th></tr></thead><tbody>` +
@@ -103,35 +103,35 @@
 
   function arch(small) {
     const W = 560, H = small ? 220 : 250;
-    const box = (x, y, w, h, t, s, c = "#22d3ee") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="rgba(34,211,238,.06)" stroke="${c}" stroke-opacity=".55"/>
-      <text x="${x + w / 2}" y="${y + h / 2 - (s ? 3 : -4)}" text-anchor="middle" fill="#e6eef6" font-size="12" font-weight="600" font-family="Space Grotesk">${t}</text>
-      ${s ? `<text x="${x + w / 2}" y="${y + h / 2 + 13}" text-anchor="middle" fill="#8ea3b8" font-size="10">${s}</text>` : ""}`;
-    const arrow = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5f748a" stroke-width="1.5" marker-end="url(#ah)"/>`;
-    const nodes = [[30, 40], [60, 18], [80, 52], [44, 74], [96, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y + (small ? 70 : 85)}" r="6" fill="#22d3ee"/>`).join("");
+    const box = (x, y, w, h, t, s, c = "#00e5d4") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="rgba(0,229,212,.06)" stroke="${c}" stroke-opacity=".55"/>
+      <text x="${x + w / 2}" y="${y + h / 2 - (s ? 3 : -4)}" text-anchor="middle" fill="#e6f2f0" font-size="12" font-weight="600" font-family="Space Grotesk">${t}</text>
+      ${s ? `<text x="${x + w / 2}" y="${y + h / 2 + 13}" text-anchor="middle" fill="#8eaba6" font-size="10">${s}</text>` : ""}`;
+    const arrow = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5f7f7a" stroke-width="1.5" marker-end="url(#ah)"/>`;
+    const nodes = [[30, 40], [60, 18], [80, 52], [44, 74], [96, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y + (small ? 70 : 85)}" r="6" fill="#00e5d4"/>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
-      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5f748a"/></marker></defs>
-      <g stroke="#2dd4bf" stroke-opacity=".6"><line x1="30" y1="${40 + (small ? 70 : 85)}" x2="60" y2="${18 + (small ? 70 : 85)}"/><line x1="60" y1="${18 + (small ? 70 : 85)}" x2="80" y2="${52 + (small ? 70 : 85)}"/><line x1="30" y1="${40 + (small ? 70 : 85)}" x2="44" y2="${74 + (small ? 70 : 85)}"/><line x1="80" y1="${52 + (small ? 70 : 85)}" x2="96" y2="${28 + (small ? 70 : 85)}"/><line x1="44" y1="${74 + (small ? 70 : 85)}" x2="80" y2="${52 + (small ? 70 : 85)}"/></g>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5f7f7a"/></marker></defs>
+      <g stroke="#4fbfb0" stroke-opacity=".6"><line x1="30" y1="${40 + (small ? 70 : 85)}" x2="60" y2="${18 + (small ? 70 : 85)}"/><line x1="60" y1="${18 + (small ? 70 : 85)}" x2="80" y2="${52 + (small ? 70 : 85)}"/><line x1="30" y1="${40 + (small ? 70 : 85)}" x2="44" y2="${74 + (small ? 70 : 85)}"/><line x1="80" y1="${52 + (small ? 70 : 85)}" x2="96" y2="${28 + (small ? 70 : 85)}"/><line x1="44" y1="${74 + (small ? 70 : 85)}" x2="80" y2="${52 + (small ? 70 : 85)}"/></g>
       ${nodes}
-      <text x="63" y="${small ? 180 : 200}" text-anchor="middle" fill="#8ea3b8" font-size="10">37 stations</text>
-      <text x="63" y="${small ? 194 : 214}" text-anchor="middle" fill="#8ea3b8" font-size="10">× 14–30 days × 11 inputs</text>
+      <text x="63" y="${small ? 180 : 200}" text-anchor="middle" fill="#8eaba6" font-size="10">37 stations</text>
+      <text x="63" y="${small ? 194 : 214}" text-anchor="middle" fill="#8eaba6" font-size="10">× 14–30 days × 11 inputs</text>
       ${arrow(118, H / 2, 140, H / 2)}
       ${box(142, H / 2 - 64, 120, 54, "Temporal conv.", "dilated, gated")}
-      ${box(142, H / 2 + 10, 120, 54, "Graph diffusion", "basin graph (fixed)", "#2dd4bf")}
+      ${box(142, H / 2 + 10, 120, 54, "Graph diffusion", "basin graph (fixed)", "#4fbfb0")}
       ${arrow(262, H / 2, 290, H / 2)}
       ${box(292, H / 2 - 30, 110, 60, "Skip + output", "predicts ΔpH")}
       ${arrow(402, H / 2, 428, H / 2)}
-      ${box(430, H / 2 - 30, 112, 60, "pH(t + h)", "= pH(t) + ΔpH", "#34d399")}
-      <text x="${W / 2 + 60}" y="${H - 8}" text-anchor="middle" fill="#5f748a" font-size="10">AdamW · masked L1 loss · 3 seeds · tuned on validation only</text></svg>`;
+      ${box(430, H / 2 - 30, 112, 60, "pH(t + h)", "= pH(t) + ΔpH", "#22b45a")}
+      <text x="${W / 2 + 60}" y="${H - 8}" text-anchor="middle" fill="#5f7f7a" font-size="10">AdamW · masked L1 loss · 3 seeds · tuned on validation only</text></svg>`;
   }
 
   function timeline() {
-    const seg = (l, w, c, t, s) => `<div style="flex:${w};min-width:0"><div style="height:34px;border-radius:8px;background:${c};display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:600;color:#03121c;white-space:nowrap;overflow:hidden">${t}</div>
+    const seg = (l, w, c, t, s) => `<div style="flex:${w};min-width:0"><div style="height:34px;border-radius:8px;background:${c};display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:600;color:#00201d;white-space:nowrap;overflow:hidden">${t}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.4">${l}<br><span style="color:var(--faint)">${s}</span></div></div>`;
     $("#rTime").innerHTML = `<div style="display:flex;gap:6px;margin-top:6px">
-      ${seg("2010-01-01 – 2016-01-27", 6, "rgba(148,197,233,.35)", "Extra history (USGS)", "≈ 79k training targets for the 2010–17 models")}
+      ${seg("2010-01-01 – 2016-01-27", 6, "rgba(150,214,204,.35)", "Extra history (USGS)", "≈ 79k training targets for the 2010–17 models")}
       ${seg("2016-01-28 – 2017-03-25", 1.4, "#a78bfa", "Train", "days 0–422; last 60 days = validation")}
-      ${seg("2017-03-26 – 2018-01-01", .8, "#22d3ee", "Test", "282 days · 37 stations")}
-      ${seg("2018-01-02 – 2026-11-24", 9, "#2dd4bf", "External validation (no retraining)", "≈ 116k station-days")}</div>`;
+      ${seg("2017-03-26 – 2018-01-01", .8, "#00e5d4", "Test", "282 days · 37 stations")}
+      ${seg("2018-01-02 – 2026-11-24", 9, "#4fbfb0", "External validation (no retraining)", "≈ 116k station-days")}</div>`;
   }
 
   RI.views.research = { title: "Research & Methods", crumb: "Why honest forecasting matters · methodology", scene: false, init };

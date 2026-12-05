@@ -19,10 +19,10 @@
 <aside id="sidebar">
   <div class="brand">
     <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5d4"/><stop offset="1" stop-color="#4fbfb0"/></linearGradient></defs>
       <path d="M20 3C20 3 7 17.5 7 25.5a13 13 0 0 0 26 0C33 17.5 20 3 20 3z" fill="url(#lg)"/>
-      <path d="M11 26c3-2.6 6-2.6 9 0s6 2.6 9 0" stroke="#050b16" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-      <path d="M12.5 31c2.5-2 5-2 7.5 0s5 2 7.5 0" stroke="#050b16" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".6"/>
+      <path d="M11 26c3-2.6 6-2.6 9 0s6 2.6 9 0" stroke="#041311" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M12.5 31c2.5-2 5-2 7.5 0s5 2 7.5 0" stroke="#041311" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".6"/>
     </svg>
     <div class="txt"><div class="t">RIVER <span>INTELLIGENCE</span></div><div class="s">pH forecasting &amp; early warning</div></div>
   </div>
@@ -125,7 +125,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;   // the terrain is static: redraw the shadow map only when something moves (see frame)
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x081a2b, 0.0022);
+scene.fog = new THREE.FogExp2(0x061a18, 0.0022);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 4000);
 camera.position.set(-60, 330, 420);
 const controls = new OrbitControls(camera, canvas);
@@ -152,7 +152,7 @@ sizeTilt();
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), new THREE.ShaderMaterial({
   side:THREE.BackSide, depthWrite:false, fog:false,
-  uniforms:{ top:{value:new THREE.Color("#030813")}, mid:{value:new THREE.Color("#0a1d33")}, bot:{value:new THREE.Color("#123a4f")} },
+  uniforms:{ top:{value:new THREE.Color("#020a09")}, mid:{value:new THREE.Color("#082624")}, bot:{value:new THREE.Color("#0f3b37")} },
   vertexShader:`varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader:`uniform vec3 top,mid,bot; varying vec3 vP;
     void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(bot, mid, smoothstep(-0.15, 0.08, h));
@@ -163,10 +163,10 @@ scene.add(sky);
   for (let i = 0; i < n; i++){ const th = Math.random()*Math.PI*2, ph = Math.acos(Math.random()*0.85 + 0.15), r = 1500;
     p.set([r*Math.sin(ph)*Math.cos(th), r*Math.cos(ph), r*Math.sin(ph)*Math.sin(th)], i*3); }
   g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xbfe9ff, size:2, sizeAttenuation:false, fog:false, transparent:true, opacity:.7 }))); }
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xb2eee5, size:2, sizeAttenuation:false, fog:false, transparent:true, opacity:.7 }))); }
 /* lighting: a low warm sun with soft shadows over both dioramas, a cool rim, and image-based light from a
    small sky in the app's own colours (gives the station orbs real reflections and the slopes a sky-tinted fill) */
-scene.add(new THREE.HemisphereLight(0x9cc8ff, 0x22352a, .6));
+scene.add(new THREE.HemisphereLight(0xb2eee5, 0x16302b, .6));
 const SUN_DIR = new THREE.Vector3(-200, 165, 140).normalize(), MID = new THREE.Vector3(235, 0, 0);
 const sun = new THREE.DirectionalLight(0xffd6a8, 2.3);
 sun.position.copy(MID).addScaledVector(SUN_DIR, 520); sun.target.position.copy(MID);
@@ -176,11 +176,11 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.45; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
-const rim = new THREE.DirectionalLight(0x4fd1ff, 0.7); rim.position.set(200, 80, -200); scene.add(rim);
+const rim = new THREE.DirectionalLight(0x00e5d4, 0.6); rim.position.set(200, 80, -200); scene.add(rim);
 {
   const envScene = new THREE.Scene();
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side:THREE.BackSide,
-    uniforms:{ top:{value:new THREE.Color("#1b3a5c")}, mid:{value:new THREE.Color("#2a5a70")}, bot:{value:new THREE.Color("#0d1f1a")} },
+    uniforms:{ top:{value:new THREE.Color("#1d4d48")}, mid:{value:new THREE.Color("#2d6861")}, bot:{value:new THREE.Color("#0b1f1c")} },
     vertexShader:sky.material.vertexShader, fragmentShader:sky.material.fragmentShader })));
   const disc = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 8), new THREE.MeshBasicMaterial({ color:new THREE.Color(0xffd6a8).multiplyScalar(7) }));
   disc.position.copy(SUN_DIR).multiplyScalar(8); envScene.add(disc);
@@ -279,14 +279,27 @@ const pools = S.map((st, s) => {
 /* ============================================================ terrain dioramas */
 const terrains = [];
 const terrainGroup = new THREE.Group(); scene.add(terrainGroup);
+// Each diorama is fitted to its own rivers and stations, with a margin, so no station sits on the
+// edge slope or off the board (the lone Ogeechee station lies far south of the Savannah estuary).
+const TERR = {};
+function fitRegion(region){
+  const pts = riverPts[region], M = 34;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  pts.forEach(p => { x0 = Math.min(x0, p[0] - p[2]); x1 = Math.max(x1, p[0] + p[2]); z0 = Math.min(z0, p[1] - p[2]); z1 = Math.max(z1, p[1] + p[2]); });
+  const center = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  // keep the edge fall-off (outer 18 % of the half-size) clear of every river
+  const size = Math.max(250, Math.ceil((Math.max(x1 - x0, z1 - z0) / 2 + M) / .82 * 2));
+  return TERR[region] = { center, size };
+}
 function buildTerrain(region){
-  const off = REGION_OFFSET[region], size = 250, seg = 170, pts = riverPts[region];
+  const { center:off, size } = fitRegion(region), seg = Math.min(230, Math.round(170 * size / 250)), pts = riverPts[region];
   const cell = 16, grid = new Map(), gk = (i, j) => i + "," + j;
   pts.forEach(p => { const k = gk(Math.floor(p[0] / cell), Math.floor(p[1] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(p); });
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position, col = [], c = new THREE.Color();
-  const pal = [["#0f2c28",0],["#183f34",.12],["#205340",.3],["#2b6447",.52],["#447552",.75],["#68875f",1]];
-  const coastX = region === "coast" ? Math.max(...S.filter(s => s.region === "coast").map(s => s.x)) + 22 : Infinity;
+  // land ramp from the team palette: deep Secondary (#2D6861) in the valleys to a pale Secondary Container tint on the ridges
+  const pal = [["#0a2421",0],["#123632",.12],["#1a4842",.3],["#2d6861",.55],["#4f8a80",.8],["#86b8ad",1]];
+  const coastX = region === "coast" ? Math.max(...S.map((st, i) => i).filter(i => S[i].region === "coast").map(i => world(i).x)) + 22 : Infinity;
   for (let i = 0; i < pos.count; i++){
     const lx = pos.getX(i), lz = pos.getZ(i), x = lx + off.x, z = lz + off.z;
     let dmin = 1e9, wv = 3;
@@ -301,13 +314,13 @@ function buildTerrain(region){
     hgt = THREE.MathUtils.lerp(-1.4, hgt, carve);
     const edge = Math.max(Math.abs(lx), Math.abs(lz)) / (size / 2);
     hgt -= THREE.MathUtils.smoothstep(edge, .82, 1.0) * 14;
-    if (region === "coast") hgt -= THREE.MathUtils.smoothstep(lx, coastX - 6, coastX + 24) * 22;
+    if (region === "coast") hgt -= THREE.MathUtils.smoothstep(x, coastX - 6, coastX + 24) * 22;
     pos.setY(i, hgt);
     const t = THREE.MathUtils.clamp((hgt + 1.5) / 22, 0, 1);
     let k = 0; while (k < pal.length - 2 && t > pal[k + 1][1]) k++;
     const f = (t - pal[k][1]) / (pal[k + 1][1] - pal[k][1]);
     c.set(pal[k][0]).lerp(new THREE.Color(pal[k + 1][0]), THREE.MathUtils.clamp(f, 0, 1));
-    if (carve < .4 && hgt < 1.2) c.lerp(new THREE.Color("#2b4a46"), .5);
+    if (carve < .4 && hgt < 1.2) c.lerp(new THREE.Color("#0e3b37"), .55);
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -316,20 +329,56 @@ function buildTerrain(region){
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.position.copy(off); terrainGroup.add(mesh);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(size, 18, size), new THREE.MeshStandardMaterial({ color:0x0a1a24, roughness:.9 }));
+  const base = new THREE.Mesh(new THREE.BoxGeometry(size, 18, size), new THREE.MeshStandardMaterial({ color:0x061a18, roughness:.9 }));
   base.receiveShadow = true;
   base.position.copy(off).setY(-20); scene.add(base);
-  const rimL = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size, 18, size)), new THREE.LineBasicMaterial({ color:0x22d3ee, transparent:true, opacity:.35 }));
+  const rimL = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size, 18, size)), new THREE.LineBasicMaterial({ color:0x00e5d4, transparent:true, opacity:.35 }));
   rimL.position.copy(base.position); scene.add(rimL);
   let sea = null;
   if (region === "coast"){
-    sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), waterMat(new THREE.Color("#1d6f8a"), new THREE.Color("#1d6f8a"), .25));
+    sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), waterMat(new THREE.Color("#006a62"), new THREE.Color("#006a62"), .25));
     sea.geometry.setAttribute("aT", new THREE.Float32BufferAttribute([0,0,0,0], 1));
     sea.rotation.x = -Math.PI / 2; sea.position.copy(off).setY(-.6); sea.renderOrder = 1; scene.add(sea);
   }
   terrains.push({ region, mesh, mat, base, rimL, sea });
 }
 buildTerrain("atlanta"); buildTerrain("coast");
+
+/* ============================================================ basin areas (2D map) */
+// A padded convex outline around each basin's stations, tinted in the basin colour. Shown on the 2D map,
+// where it answers "which river system is this?" at a glance. Display only: not a real watershed boundary.
+function hull2(P){
+  P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of P){ while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of P.slice().reverse()){ while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+const basinAreas = Object.keys(RI.BASINS).map(b => {
+  const pts = [];
+  S.forEach((st, s) => { if (st.basinKey !== b) return; const c = world(s);
+    for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2; pts.push([c.x + Math.cos(a) * 16, c.z + Math.sin(a) * 16]); } });
+  if (!pts.length) return null;
+  const h = hull2(pts), col = new THREE.Color(RI.basinColor(b));
+  const shape = new THREE.Shape(h.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2);
+  const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:0, depthWrite:false }));
+  fill.position.y = .55; fill.renderOrder = 1; scene.add(fill);
+  const lg = new THREE.BufferGeometry().setFromPoints(h.concat([h[0]]).map(([x, z]) => new THREE.Vector3(x, .6, z)));
+  const line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color:col, transparent:true, opacity:0, depthWrite:false }));
+  line.renderOrder = 1; scene.add(line);
+  const top = h.reduce((a, p) => p[1] < a[1] ? p : a, h[0]);       // northern-most point: the basin name sits there
+  const lab = document.createElement("div"); lab.className = "blab"; lab.style.setProperty("--c", RI.basinColor(b));
+  lab.innerHTML = `<i></i>${b}`; $("#labels").appendChild(lab);
+  return { b, fill, line, region:S.find(st => st.basinKey === b).region, anchor:new THREE.Vector3(top[0], 1, top[1] - 4), lab, k:0 };
+}).filter(Boolean);
+// region titles above the two dioramas
+const regionLabs = ["atlanta", "coast"].map(r => {
+  const n = S.filter(st => st.region === r).length, el = document.createElement("div");
+  el.className = "rlab"; el.innerHTML = `${r === "atlanta" ? "Atlanta area rivers" : "Georgia coast"}<small>${n} stations · ${[...new Set(S.filter(st => st.region === r).map(st => st.basinKey))].join(" + ")}</small>`;
+  $("#labels").appendChild(el);
+  return { r, el, anchor:TERR[r].center.clone().add(new THREE.Vector3(0, 2, -TERR[r].size / 2 + 6)) };
+});
 
 /* ============================================================ flow particles on the schematic rivers */
 const flow = [];
@@ -339,7 +388,7 @@ fgeo.setAttribute("position", new THREE.BufferAttribute(fpos, 3));
 const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
   const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.35, "rgba(190,250,255,.75)"); gr.addColorStop(1, "rgba(120,220,255,0)");
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const fmat = new THREE.PointsMaterial({ size:1.7, map:dotTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:0xcff8ff });
+const fmat = new THREE.PointsMaterial({ size:1.7, map:dotTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:0xd6fff8 });
 const particles = new THREE.Points(fgeo, fmat); particles.renderOrder = 4; scene.add(particles);
 function stepParticles(dt){
   flow.forEach((f, i) => {
@@ -408,7 +457,7 @@ const stations = S.map((st, s) => {
   beam.scale.y = 9; beam.position.y = 4.5;
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.8, side:THREE.DoubleSide, depthWrite:false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .3;
-  const pulse = new THREE.Mesh(pulseGeo, new THREE.MeshBasicMaterial({ color:0xf87171, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
+  const pulse = new THREE.Mesh(pulseGeo, new THREE.MeshBasicMaterial({ color:0xd42f4f, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
   pulse.rotation.x = -Math.PI / 2; pulse.position.y = .35;
   const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = 8; hit.userData.s = s;
   g.add(orb, beam, ring, pulse, hit); scene.add(g);
@@ -421,8 +470,16 @@ const labelBox = $("#labels");
 const labels = S.map(() => { const d = document.createElement("div"); d.className = "lab"; labelBox.appendChild(d); return d; });
 const tip = $("#tip"), v3 = new THREE.Vector3();
 const RANK = { critical:0, warning:1, watch:2, healthy:3, none:4 };
+function placeAt(el, p, show){
+  if (!show){ el.style.opacity = 0; return; }
+  v3.copy(p).project(camera);
+  if (!(v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05)){ el.style.opacity = 0; return; }
+  el.style.opacity = 1; el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; el.style.top = (1 - v3.y) / 2 * innerHeight + "px";
+}
 function placeLabels(){
   if (state.view !== "network") return;
+  basinAreas.forEach(a => placeAt(a.lab, a.anchor, mode === "map" && a.k > .5 && !(state.basin && state.basin !== a.b)));
+  regionLabs.forEach(r => placeAt(r.el, r.anchor, !state.basin));
   const cand = [];
   S.forEach((st, s) => {
     const el = labels[s], show = ((state.labels && st.region === state.region) || s === state.station) && !(state.basin && st.basinKey !== state.basin);
@@ -454,13 +511,13 @@ function flyTo(pos, look, dur = 1.4){
 }
 function regionCenter(region){
   const list = S.map((st, s) => s).filter(s => S[s].region === region && (!state.basin || S[s].basinKey === state.basin));
-  if (!list.length) return REGION_OFFSET[region].clone();
+  if (!list.length) return TERR[region].center.clone();
   const c = new THREE.Vector3(); list.forEach(s => c.add(world(s))); return c.multiplyScalar(1 / list.length);
 }
 function regionView(region, dur = 1.2){
-  const c = state.basin ? regionCenter(region) : REGION_OFFSET[region].clone();
-  if (mode === "map") flyTo(c.clone().add(new THREE.Vector3(0, 300, .1)), c.clone(), dur);
-  else flyTo(c.clone().add(new THREE.Vector3(-20, 128, 158)), c.clone().add(new THREE.Vector3(0, 0, 6)), dur);
+  const c = state.basin ? regionCenter(region) : TERR[region].center.clone(), k = state.basin ? 1 : TERR[region].size / 250;
+  if (mode === "map") flyTo(c.clone().add(new THREE.Vector3(0, 300 * k, .1)), c.clone(), dur);
+  else flyTo(c.clone().add(new THREE.Vector3(-20, 128, 158).multiplyScalar(k)), c.clone().add(new THREE.Vector3(0, 0, 6)), dur);
 }
 function stationView(s){
   const p = stations[s].g.position.clone();
@@ -490,7 +547,7 @@ function setMode(m){
   controls.maxPolarAngle = m === "map" ? .0001 : 1.32;
   particles.visible = m !== "graph";
   tiltH.enabled = tiltV.enabled = m !== "map";   // a top-down map should stay sharp edge to edge
-  if (m === "map"){ const c = controls.target.clone(); flyTo(c.clone().add(new THREE.Vector3(0, 300, .1)), c, 1.1); }
+  if (m === "map"){ const c = state.basin ? controls.target.clone() : TERR[state.region].center.clone(); flyTo(c.clone().add(new THREE.Vector3(0, 300 * (state.basin ? 1 : TERR[state.region].size / 250), .1)), c, 1.1); }
   else if (camera.position.y > 250 && state.view === "network") regionView(state.region);
   applyFade(); refresh();
 }
@@ -517,7 +574,7 @@ function refresh(){
     const c = (mode === "graph" || mode === "flow") ? new THREE.Color(RI.basinColor(S[s].basinKey)).lerp(cols[s], .35) : cols[s];
     o.orb.material.color.copy(c); o.orb.material.emissive.copy(c);
     o.beam.material.color.copy(c); o.ring.material.color.copy(s === state.station ? new THREE.Color("#ffffff") : c);
-    o.pulse.material.color.set(stt.sev ? stt.sev.color : "#5f748a");
+    o.pulse.material.color.set(stt.sev ? stt.sev.color : "#5f7f7a");
     const lab = labels[s], p = phs[s];
     lab.className = "lab" + (s === state.station ? " sel" : "");
     lab.innerHTML = `<span class="sw" style="background:${RI.phHex(p)}"></span>${s === state.station ? RI.esc(S[s].name) + " · " : ""}<span class="num">${p == null ? "--" : p.toFixed(2)}</span>${stt.level === "warning" || stt.level === "critical" ? ` <span style="color:${stt.sev.color}">●</span>` : ""}`;
@@ -534,7 +591,7 @@ canvas.addEventListener("pointermove", e => {
   canvas.style.cursor = hovered >= 0 ? "pointer" : "";
   if (hovered >= 0){
     const s = hovered, p = RI.pred(state.model, RI.target(), s), stt = RI.statusOf(s);
-    tip.innerHTML = `<b>${RI.esc(S[s].name)}</b><span>USGS ${S[s].site} · ${S[s].basinKey} basin</span><br>${RI.MODELS[state.model].short} forecast <b class="num" style="display:inline;color:${RI.phHex(p)}">${p == null ? "--" : p.toFixed(2)} pH</b><br><span style="color:${stt.sev ? stt.sev.color : "#8ea3b8"}">${stt.sev ? stt.sev.name : "No probability"}</span> <span>${stt.p != null ? "· " + Math.round(stt.p * 100) + " % abnormal-pH chance" : ""}</span>`;
+    tip.innerHTML = `<b>${RI.esc(S[s].name)}</b><span>USGS ${S[s].site} · ${S[s].basinKey} basin</span><br>${RI.MODELS[state.model].short} forecast <b class="num" style="display:inline;color:${RI.phHex(p)}">${p == null ? "--" : p.toFixed(2)} pH</b><br><span style="color:${stt.sev ? stt.sev.color : "#8eaba6"}">${stt.sev ? stt.sev.name : "No probability"}</span> <span>${stt.p != null ? "· " + Math.round(stt.p * 100) + " % abnormal-pH chance" : ""}</span>`;
     tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + "px"; tip.style.top = (e.clientY + 14) + "px"; tip.style.opacity = 1;
   } else tip.style.opacity = 0;
 });
@@ -571,6 +628,12 @@ function frame(){
   dimK += (dimTarget - dimK) * Math.min(1, dt * 4);
   waterUniforms.uDim.value = dimK;
   terrains.forEach(tr => tr.mat.color.setScalar(.25 + .75 * dimK));
+  basinAreas.forEach(a => {
+    const on = mode === "map" ? (state.basin && state.basin !== a.b ? .25 : 1) : 0;
+    a.k += (on - a.k) * Math.min(1, dt * 5);
+    a.fill.material.opacity = .13 * a.k; a.line.material.opacity = .85 * a.k;
+    a.fill.visible = a.line.visible = a.k > .01;
+  });
   if (particles.visible) stepParticles(dt * 60);
   if (graphGroup.visible) stepGraph(dt * 60);
   stations.forEach((o, s) => {

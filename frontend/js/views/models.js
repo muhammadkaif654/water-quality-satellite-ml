@@ -15,7 +15,7 @@
     "GraphWaveNet-flow": ["GWN · flow + learned", "Graph WaveNet"], "GraphWaveNet-flow-fixed": ["GWN · flow graph (fixed)", "Graph WaveNet"],
     "GraphWaveNet-no-graph": ["GWN · no graph", "Graph WaveNet"],
   };
-  const FAM = { "Baseline": "#94a3b8", "Base paper": "#f9a8d4", "Classical ML": "#a78bfa", "Deep sequence": "#fbbf24", "Foundation": "#93c5fd", "Graph WaveNet": "#22d3ee" };
+  const FAM = { "Baseline": "#94a3b8", "Base paper": "#f9a8d4", "Classical ML": "#a78bfa", "Deep sequence": "#f2d02c", "Foundation": "#93c5fd", "Graph WaveNet": "#00e5d4" };
   const MAIN = "GraphWaveNet-basin-fixed";
   let el, task = "B_h1", cBar, cSc, cHz, cGr, sortKey = "MAE", sortDir = 1;
 
@@ -58,14 +58,14 @@
       grid: { left: 8, right: 60, top: 6, bottom: 24, containLabel: true },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: ps => { const r = rows[ps[0].dataIndex];
         return `<b>${nm(r.model)}</b><br>${fam(r.model)}<br>` + RI.charts.tipRow(FAM[fam(r.model)], "Skill", RI.pct(r.skill_pct)) +
-          RI.charts.tipRow("#8ea3b8", "MAE", (r.MAE * RI.PH).toFixed(4) + " pH") + RI.charts.tipRow("#8ea3b8", "R²", r.R2.toFixed(3)) +
-          RI.charts.tipRow("#8ea3b8", "DM p-value", r.DM_p == null ? "–" : r.DM_p < .001 ? "< 0.001" : r.DM_p.toFixed(3)); } },
+          RI.charts.tipRow("#8eaba6", "MAE", (r.MAE * RI.PH).toFixed(4) + " pH") + RI.charts.tipRow("#8eaba6", "R²", r.R2.toFixed(3)) +
+          RI.charts.tipRow("#8eaba6", "DM p-value", r.DM_p == null ? "–" : r.DM_p < .001 ? "< 0.001" : r.DM_p.toFixed(3)); } },
       xAxis: { type: "value", axisLabel: { formatter: v => v + "%" } },
-      yAxis: { type: "category", data: rows.map(r => nm(r.model)), axisLabel: { fontSize: 11, color: "#c4d3e2", formatter: (v, i) => rows[i] && rows[i].model === MAIN ? `{b|${v}}` : v, rich: { b: { color: "#22d3ee", fontWeight: 700 } } } },
+      yAxis: { type: "category", data: rows.map(r => nm(r.model)), axisLabel: { fontSize: 11, color: "#c2d8d4", formatter: (v, i) => rows[i] && rows[i].model === MAIN ? `{b|${v}}` : v, rich: { b: { color: "#00e5d4", fontWeight: 700 } } } },
       series: [{ type: "bar", barMaxWidth: 16, data: rows.map(r => ({ value: +r.skill_pct.toFixed(2), itemStyle: { color: FAM[fam(r.model)], opacity: r.model === MAIN ? 1 : .72, borderRadius: r.skill_pct >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4],
-          shadowBlur: r.model === MAIN ? 14 : 0, shadowColor: "rgba(34,211,238,.6)" } })),
-        label: { show: true, position: "right", fontSize: 10.5, color: "#c4d3e2", formatter: p => { const r = rows[p.dataIndex]; return RI.pct(r.skill_pct) + (r.DM_p != null && r.DM_p < .05 ? " ★" : ""); } },
-        markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(148,197,233,.4)" }, label: { show: false }, data: [{ xAxis: 0 }] } }],
+          shadowBlur: r.model === MAIN ? 14 : 0, shadowColor: "rgba(0,229,212,.6)" } })),
+        label: { show: true, position: "right", fontSize: 10.5, color: "#c2d8d4", formatter: p => { const r = rows[p.dataIndex]; return RI.pct(r.skill_pct) + (r.DM_p != null && r.DM_p < .05 ? " ★" : ""); } },
+        markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(150,214,204,.4)" }, label: { show: false }, data: [{ xAxis: 0 }] } }],
     }, true);
     if (cSc) cSc.setOption({
       grid: { left: 54, right: 18, top: 18, bottom: 44 },
@@ -117,8 +117,8 @@
       xAxis: { type: "category", data: V.map(m => nm(m).replace("GWN · ", "").replace(" (fixed)", "")), axisLabel: { interval: 0, rotate: 25, fontSize: 10.5 } },
       yAxis: { type: "value", axisLabel: { formatter: v => v + "%" } },
       series: [
-        { name: "2017 test", type: "bar", data: s17.map((v, i) => ({ value: v, itemStyle: { color: V[i] === MAIN ? "#22d3ee" : "rgba(34,211,238,.4)", borderRadius: [4, 4, 0, 0] } })), barMaxWidth: 22 },
-        { name: "2018–2026 (no retraining)", type: "bar", data: sEx.map((v, i) => ({ value: v, itemStyle: { color: V[i] === MAIN ? "#2dd4bf" : "rgba(45,212,191,.35)", borderRadius: [4, 4, 0, 0], borderColor: V[i] === MAIN ? "#fff" : "transparent" } })), barMaxWidth: 22 },
+        { name: "2017 test", type: "bar", data: s17.map((v, i) => ({ value: v, itemStyle: { color: V[i] === MAIN ? "#00e5d4" : "rgba(0,229,212,.4)", borderRadius: [4, 4, 0, 0] } })), barMaxWidth: 22 },
+        { name: "2018–2026 (no retraining)", type: "bar", data: sEx.map((v, i) => ({ value: v, itemStyle: { color: V[i] === MAIN ? "#4fbfb0" : "rgba(79,191,176,.35)", borderRadius: [4, 4, 0, 0], borderColor: V[i] === MAIN ? "#fff" : "transparent" } })), barMaxWidth: 22 },
       ],
     }, true);
   }

@@ -6,7 +6,7 @@
   const RI = window.RI, { $, $$, S, state, MODELS } = RI;
   let el, task = "B_h1", ivm = "gwnA", cDemo, cMeth, cYear, cSt, picker;
   const METH = ["Split", "LW", "Rolling-LW", "ACI-LW"];
-  const MC = { "Split": "#f87171", "LW": "#fbbf24", "Rolling-LW": "#a78bfa", "ACI-LW": "#22d3ee", "QR": "#64748b", "Mondrian": "#f9a8d4", "CQR": "#93c5fd" };
+  const MC = { "Split": "#d42f4f", "LW": "#f2d02c", "Rolling-LW": "#a78bfa", "ACI-LW": "#00e5d4", "QR": "#64748b", "Mondrian": "#f9a8d4", "CQR": "#93c5fd" };
   const k = () => ({ B_h1: "h1", B_h3: "h3", B_h7: "h7", C_soft: "h0" })[task];
 
   function init(root) {
@@ -66,19 +66,19 @@
     cDemo.setOption({
       grid: { left: 54, right: 20, top: 36, bottom: 70 }, legend: { top: 0, data: ["ACI-LW 90 %", "Split 90 %", "Forecast", "Observed (inside)", "Observed (outside)"] },
       tooltip: { trigger: "axis", formatter: ps => { const i = ps[0].dataIndex, r = iv[i];
-        return `<b>${RI.fmtDate(ds[i], { weekday: "short" })}</b><br>` + RI.charts.tipRow("#e6eef6", "Observed", RI.fmt(y[i])) + RI.charts.tipRow(MODELS[ivm].color, "Forecast", RI.fmt(p[i])) +
-          (r ? RI.charts.tipRow("#22d3ee", "ACI-LW", `${r.lo.toFixed(2)} – ${r.hi.toFixed(2)}`) + RI.charts.tipRow("#f87171", "Split", `${r.slo.toFixed(2)} – ${r.shi.toFixed(2)}`) : ""); } },
+        return `<b>${RI.fmtDate(ds[i], { weekday: "short" })}</b><br>` + RI.charts.tipRow("#e6f2f0", "Observed", RI.fmt(y[i])) + RI.charts.tipRow(MODELS[ivm].color, "Forecast", RI.fmt(p[i])) +
+          (r ? RI.charts.tipRow("#00e5d4", "ACI-LW", `${r.lo.toFixed(2)} – ${r.hi.toFixed(2)}`) + RI.charts.tipRow("#d42f4f", "Split", `${r.slo.toFixed(2)} – ${r.shi.toFixed(2)}`) : ""); } },
       xAxis: { type: "category", data: X, boundaryGap: false, axisLabel: { formatter: v => new Date(v + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) } },
       yAxis: { type: "value", name: "pH", min: Math.floor((Math.min(...vals) - .05) * 10) / 10, max: Math.ceil((Math.max(...vals) + .05) * 10) / 10, nameLocation: "middle", nameGap: 38 },
       dataZoom: [{ type: "slider", height: 20, bottom: 12 }, { type: "inside" }],
       series: [
         { name: "aci-lo", type: "line", data: iv.map(r => r ? r.lo : null), stack: "a", symbol: "none", lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
-        { name: "ACI-LW 90 %", type: "line", data: iv.map(r => r ? +(r.hi - r.lo).toFixed(3) : null), stack: "a", symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(34,211,238,.2)" }, itemStyle: { color: "#22d3ee" }, silent: true },
-        { name: "Split 90 %", type: "line", data: iv.map(r => r ? r.shi : null), symbol: "none", lineStyle: { color: "rgba(248,113,113,.75)", width: 1, type: "dashed" }, itemStyle: { color: "#f87171" } },
-        { name: "split-lo", type: "line", data: iv.map(r => r ? r.slo : null), symbol: "none", lineStyle: { color: "rgba(248,113,113,.75)", width: 1, type: "dashed" }, tooltip: { show: false } },
+        { name: "ACI-LW 90 %", type: "line", data: iv.map(r => r ? +(r.hi - r.lo).toFixed(3) : null), stack: "a", symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(0,229,212,.2)" }, itemStyle: { color: "#00e5d4" }, silent: true },
+        { name: "Split 90 %", type: "line", data: iv.map(r => r ? r.shi : null), symbol: "none", lineStyle: { color: "rgba(212,47,79,.75)", width: 1, type: "dashed" }, itemStyle: { color: "#d42f4f" } },
+        { name: "split-lo", type: "line", data: iv.map(r => r ? r.slo : null), symbol: "none", lineStyle: { color: "rgba(212,47,79,.75)", width: 1, type: "dashed" }, tooltip: { show: false } },
         { name: "Forecast", type: "line", data: p, symbol: "none", lineStyle: { color: MODELS[ivm].color, width: 1.6 }, itemStyle: { color: MODELS[ivm].color } },
-        { name: "Observed (inside)", type: "scatter", symbolSize: 5, itemStyle: { color: "#34d399" }, data: y.map((v, i) => v != null && iv[i] && v >= iv[i].lo && v <= iv[i].hi ? v : null) },
-        { name: "Observed (outside)", type: "scatter", symbolSize: 7, itemStyle: { color: "#f87171" }, data: y.map((v, i) => v != null && iv[i] && (v < iv[i].lo || v > iv[i].hi) ? v : null) },
+        { name: "Observed (inside)", type: "scatter", symbolSize: 5, itemStyle: { color: "#22b45a" }, data: y.map((v, i) => v != null && iv[i] && v >= iv[i].lo && v <= iv[i].hi ? v : null) },
+        { name: "Observed (outside)", type: "scatter", symbolSize: 7, itemStyle: { color: "#d42f4f" }, data: y.map((v, i) => v != null && iv[i] && (v < iv[i].lo || v > iv[i].hi) ? v : null) },
       ],
     }, true);
   }
@@ -90,7 +90,7 @@
     models.forEach((m, j) => {
       const rows = METH.map(me => RI.one("conformal", r => r.task === task && r.model === m && r.method === me));
       series.push({ name: `${m} · overall`, type: "bar", barMaxWidth: 26, data: rows.map((r, i) => ({ value: r ? +(r.coverage * 100).toFixed(1) : null, itemStyle: { color: MC[METH[i]], opacity: j ? .55 : .95, borderRadius: [4, 4, 0, 0] } })) });
-      series.push({ name: `${m} · worst station`, type: "scatter", symbol: "diamond", symbolSize: 13, itemStyle: { color: "#e6eef6", borderColor: MC[METH[0]], opacity: j ? .6 : 1 },
+      series.push({ name: `${m} · worst station`, type: "scatter", symbol: "diamond", symbolSize: 13, itemStyle: { color: "#e6f2f0", borderColor: MC[METH[0]], opacity: j ? .6 : 1 },
         data: rows.map(r => r ? +(r.worst_station_coverage * 100).toFixed(1) : null) });
     });
     cMeth.setOption({
@@ -98,7 +98,7 @@
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v == null ? "–" : v.toFixed(1) + "%" },
       xAxis: { type: "category", data: METH },
       yAxis: { type: "value", min: 30, max: 100, axisLabel: { formatter: v => v + "%" } },
-      series: [...series, { type: "line", data: [], markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6eef6", type: "dashed" }, label: { formatter: "target 90 %", color: "#c4d3e2", position: "insideEndTop" }, data: [{ yAxis: 90 }] } }],
+      series: [...series, { type: "line", data: [], markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6f2f0", type: "dashed" }, label: { formatter: "target 90 %", color: "#c2d8d4", position: "insideEndTop" }, data: [{ yAxis: 90 }] } }],
     }, true);
   }
 
@@ -112,10 +112,10 @@
       tooltip: { trigger: "axis", valueFormatter: v => v == null ? "–" : v.toFixed(1) + "%" },
       xAxis: { type: "category", data: yrs, boundaryGap: false },
       yAxis: { type: "value", min: v => Math.min(85, Math.floor(v.min - 1)), max: v => Math.max(95, Math.ceil(v.max + 1)), axisLabel: { formatter: v => v + "%" } },
-      series: [line("gwnExtConf", "ACI-LW", "GWN basin · ACI-LW", "#22d3ee"), line("gwnExtConf", "Split", "GWN basin · Split", "#f87171"),
-        line("extConfYear", "ACI-LW", "LightGBM · ACI-LW", "#a78bfa", true), line("extConfYear", "Split", "LightGBM · Split", "#fb923c", true),
-        { type: "line", data: [], markArea: { silent: true, itemStyle: { color: "rgba(52,211,153,.06)" }, data: [[{ yAxis: 89 }, { yAxis: 91 }]] },
-          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6eef6", type: "dashed" }, label: { formatter: "90 %", color: "#c4d3e2" }, data: [{ yAxis: 90 }] } }],
+      series: [line("gwnExtConf", "ACI-LW", "GWN basin · ACI-LW", "#00e5d4"), line("gwnExtConf", "Split", "GWN basin · Split", "#d42f4f"),
+        line("extConfYear", "ACI-LW", "LightGBM · ACI-LW", "#a78bfa", true), line("extConfYear", "Split", "LightGBM · Split", "#f5792a", true),
+        { type: "line", data: [], markArea: { silent: true, itemStyle: { color: "rgba(34,180,90,.06)" }, data: [[{ yAxis: 89 }, { yAxis: 91 }]] },
+          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6f2f0", type: "dashed" }, label: { formatter: "90 %", color: "#c2d8d4" }, data: [{ yAxis: 90 }] } }],
     }, true);
   }
 
@@ -131,9 +131,9 @@
       xAxis: { type: "category", data: order.map(s => S[s].site), axisLabel: { rotate: 60, fontSize: 9 } },
       yAxis: { type: "value", min: 30, max: 100, axisLabel: { formatter: v => v + "%" } },
       series: [
-        { name: "Split conformal", type: "scatter", symbolSize: 9, itemStyle: { color: "#f87171" }, data: order.map(s => cov(split, s)) },
-        { name: "ACI-LW", type: "scatter", symbolSize: 9, itemStyle: { color: "#22d3ee" }, data: order.map(s => cov(aci, s)),
-          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6eef6", type: "dashed" }, label: { formatter: "90 %", color: "#c4d3e2" }, data: [{ yAxis: 90 }] } },
+        { name: "Split conformal", type: "scatter", symbolSize: 9, itemStyle: { color: "#d42f4f" }, data: order.map(s => cov(split, s)) },
+        { name: "ACI-LW", type: "scatter", symbolSize: 9, itemStyle: { color: "#00e5d4" }, data: order.map(s => cov(aci, s)),
+          markLine: { symbol: "none", silent: true, lineStyle: { color: "#e6f2f0", type: "dashed" }, label: { formatter: "90 %", color: "#c2d8d4" }, data: [{ yAxis: 90 }] } },
       ],
     }, true);
     cSt.off("click"); cSt.on("click", p => { RI.set({ station: order[p.dataIndex] }, ["station"]); drawDemo(); $("#uDemoCard").scrollIntoView({ behavior: "smooth" }); });

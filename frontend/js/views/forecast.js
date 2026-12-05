@@ -69,20 +69,20 @@
       const lo = ds.map(d => { const r = RI.interval(band, d, s, k); return r ? r.lo : null; });
       const w = ds.map((d, i) => { const r = RI.interval(band, d, s, k); return r ? +(r.hi - r.lo).toFixed(3) : null; });
       series.push({ name: "lo", type: "line", data: lo, stack: "band", symbol: "none", lineStyle: { opacity: 0 }, tooltip: { show: false }, silent: true },
-        { name: `90 % interval (${MODELS[band].short})`, type: "line", data: w, stack: "band", symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(34,211,238,.16)" }, silent: true });
+        { name: `90 % interval (${MODELS[band].short})`, type: "line", data: w, stack: "band", symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(0,229,212,.16)" }, silent: true });
     }
     series.push({ name: "Observed pH", type: "line", data: ds.map(d => RI.obsPH(d, s)), symbol: "circle", symbolSize: 4, showSymbol: true,
-      lineStyle: { width: 1, color: "rgba(230,238,246,.35)" }, itemStyle: { color: "#e6eef6" }, z: 5, connectNulls: false,
-      markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(52,211,153,.55)", type: "dashed" },
-        label: { color: "#34d399", fontSize: 10, formatter: p => p.value.toFixed(2) }, data: [{ yAxis: st.bandLo }, { yAxis: st.bandHi }] } });
+      lineStyle: { width: 1, color: "rgba(230,242,240,.35)" }, itemStyle: { color: "#e6f2f0" }, z: 5, connectNulls: false,
+      markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(34,180,90,.55)", type: "dashed" },
+        label: { color: "#22b45a", fontSize: 10, formatter: p => p.value.toFixed(2) }, data: [{ yAxis: st.bandLo }, { yAxis: st.bandHi }] } });
     LIST.filter(m => on.has(m)).forEach(m => series.push({ name: MODELS[m].name, type: "line", data: ds.map(d => RI.pred(m, d, s, k)), symbol: "none",
       lineStyle: { width: m === "gwn" ? 2.4 : 1.5, color: MODELS[m].color, type: m === "persist" ? "dashed" : "solid" }, itemStyle: { color: MODELS[m].color }, z: m === "gwn" ? 4 : 3 }));
     // trajectory from the selected day (main model)
     const o = state.origin, traj = [[RI.dateOf(o), RI.obsPH(o, s)]];
     [1, 3, 7].forEach(h => { const p = RI.pred("gwn", o + h, s, "h" + h); if (p != null) traj.push([RI.dateOf(o + h), p]); });
     series.push({ name: `Trajectory from ${RI.fmtDate(o)}`, type: "line", data: traj.filter(t => t[0]), xAxisIndex: 0, symbol: "diamond", symbolSize: 11,
-      lineStyle: { color: "#fbbf24", width: 2, type: "dotted" }, itemStyle: { color: "#fbbf24", borderColor: "#050b16", borderWidth: 1.5 }, z: 8,
-      markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(251,191,36,.45)" }, label: { formatter: "forecast made", color: "#fbbf24", fontSize: 10 }, data: [{ xAxis: RI.dateOf(o) }] } });
+      lineStyle: { color: "#f2d02c", width: 2, type: "dotted" }, itemStyle: { color: "#f2d02c", borderColor: "#041311", borderWidth: 1.5 }, z: 8,
+      markLine: { symbol: "none", silent: true, lineStyle: { color: "rgba(242,208,44,.45)" }, label: { formatter: "forecast made", color: "#f2d02c", fontSize: 10 }, data: [{ xAxis: RI.dateOf(o) }] } });
     const vals = series.filter(x => x.name !== "lo" && !x.stack).flatMap(x => x.data.map(v => Array.isArray(v) ? v[1] : v)).filter(v => v != null);
     const lo = Math.min(...vals, st.bandLo), hi = Math.max(...vals, st.bandHi);
     chart.setOption({
@@ -93,7 +93,7 @@
         const dd = RI.dayOf(d), r = band !== "none" ? RI.interval(band, dd, s, k) : null;
         return `<b>${new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</b><br>` +
           row.filter(p => !p.seriesName.startsWith("90 %")).map(p => RI.charts.tipRow(p.color, p.seriesName, (+p.value).toFixed(2))).join("") +
-          (r ? RI.charts.tipRow("rgba(34,211,238,.6)", "90 % interval", `${r.lo.toFixed(2)} – ${r.hi.toFixed(2)}`) : "");
+          (r ? RI.charts.tipRow("rgba(0,229,212,.6)", "90 % interval", `${r.lo.toFixed(2)} – ${r.hi.toFixed(2)}`) : "");
       } },
       xAxis: { type: "category", data: X, boundaryGap: false, axisLabel: { formatter: v => new Date(v + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) } },
       yAxis: { type: "value", name: "pH (daily max)", min: Math.floor((lo - .1) * 10) / 10, max: Math.ceil((hi + .1) * 10) / 10, nameLocation: "middle", nameGap: 38 },
@@ -120,7 +120,7 @@
   function drawBase() {
     if (!base) return;
     const H = [["B_h1", "1 day"], ["B_h3", "3 days"], ["B_h7", "7 days"]];
-    const ms = [["Persistence", "Persistence (tomorrow = today)", "#94a3b8"], ["Chen ensemble", "Base-paper ensemble", "#f9a8d4"], ["LightGBM (lags)", "LightGBM", "#a78bfa"], ["GraphWaveNet-basin-fixed", "Graph WaveNet · basin graph", "#22d3ee"]];
+    const ms = [["Persistence", "Persistence (tomorrow = today)", "#94a3b8"], ["Chen ensemble", "Base-paper ensemble", "#f9a8d4"], ["LightGBM (lags)", "LightGBM", "#a78bfa"], ["GraphWaveNet-basin-fixed", "Graph WaveNet · basin graph", "#00e5d4"]];
     base.setOption({
       grid: { left: 50, right: 16, top: 40, bottom: 30 }, legend: { top: 0 },
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v.toFixed(4) + " pH" },
@@ -128,7 +128,7 @@
       yAxis: { type: "value", name: "MAE (pH)", nameLocation: "middle", nameGap: 38 },
       series: ms.map(([m, name, c]) => ({ name, type: "bar", barMaxWidth: 28, itemStyle: { color: c, borderRadius: [4, 4, 0, 0] },
         data: H.map(([t]) => { const r = RI.one("main", x => x.task === t && x.model === m); return r ? +(r.MAE * RI.PH).toFixed(4) : null; }),
-        label: { show: true, position: "top", fontSize: 10, color: "#8ea3b8", formatter: p => { const r = RI.one("main", x => x.task === H[p.dataIndex][0] && x.model === m); return r && m !== "Persistence" ? RI.pct(r.skill_pct, 0) : ""; } } })),
+        label: { show: true, position: "top", fontSize: 10, color: "#8eaba6", formatter: p => { const r = RI.one("main", x => x.task === H[p.dataIndex][0] && x.model === m); return r && m !== "Persistence" ? RI.pct(r.skill_pct, 0) : ""; } } })),
     });
   }
   function why() {

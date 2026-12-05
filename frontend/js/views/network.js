@@ -49,10 +49,10 @@
         <p class="note" id="nNote"></p>
       </aside>
       <div id="nBottom">
-        <div class="card glass" style="min-width:280px"><div class="lbl" style="margin-bottom:6px">Water colour = forecast pH</div>
+        <div class="card glass nlegend"><div class="lbl" style="margin-bottom:6px">Water colour = forecast pH</div>
           <div class="legend-scale" style="background:${RI.phGradient()}"></div>
           <div class="legend-lbl"><span>6.0 acidic</span><span>7.0</span><span>8.0</span><span>9.0 alkaline</span></div></div>
-        <div class="card glass" style="display:flex;gap:4px" id="nCounts"></div>
+        <div class="card glass ncounts" id="nCounts"></div>
       </div>`;
 
     modeSeg = RI.seg($("#nModes", el), MODES, state.sceneMode, m => { RI.scene && RI.scene.setMode(m); $("#nModeInfo").textContent = MODE_INFO[m]; });
@@ -151,14 +151,14 @@
       <div class="fact w2"><div class="k">90 % interval · ACI-LW (${MODELS[ivm].short})</div><div class="v">${iv ? `${iv.lo.toFixed(2)} – ${iv.hi.toFixed(2)}<small>pH</small>` : "–"}</div>
         ${ivm !== m ? `<div class="src">Interval and alarm from ${MODELS[ivm].name}; the selected model has no conformal interval of its own.</div>` : ""}</div>`;
     const sv = $("#nSev");
-    sv.className = "sev mt " + stt.level;
+    sv.className = "sev mt " + stt.level; sv.querySelector(".pip").innerHTML = RI.sevIcon(stt.level, 16);
     $("#nSevT").textContent = stt.sev ? stt.sev.name : "No data";
     $("#nSevW").textContent = stt.why;
     const x = ph => ((Math.max(6, Math.min(9, ph)) - 6) / 3 * 100).toFixed(2) + "%";
     $("#nGauge").innerHTML = `<div class="bar" style="background:${RI.phGradient()}"></div>
       <div class="band" style="left:${x(st.bandLo)};width:calc(${x(st.bandHi)} - ${x(st.bandLo)})"></div>
       ${iv && ivm === m ? `<div style="position:absolute;top:16px;height:5px;left:${x(iv.lo)};width:calc(${x(iv.hi)} - ${x(iv.lo)});background:rgba(255,255,255,.85);border-radius:3px"></div>` : ""}
-      ${actual != null ? `<div class="mk" style="left:${x(actual)};background:#9fb6c3;opacity:.8"><i style="top:30px;color:#9fb6c3">actual</i></div>` : ""}
+      ${actual != null ? `<div class="mk" style="left:${x(actual)};background:#a5c2bd;opacity:.8"><i style="top:30px;color:#a5c2bd">actual</i></div>` : ""}
       ${p != null ? `<div class="mk" style="left:${x(p)};background:#fff;box-shadow:0 0 10px #fff"><i>forecast</i></div>` : ""}
       <div class="ticks"><span>6</span><span>6.5</span><span>7</span><span>7.5</span><span>8</span><span>8.5</span><span>9</span></div>`;
     renderChart(); renderCompare();
@@ -179,16 +179,16 @@
     let ymin = Math.min(...ys) - .08, ymax = Math.max(...ys) + .08; if (ymax - ymin < .5) { const c = (ymax + ymin) / 2; ymin = c - .25; ymax = c + .25; }
     const X = d => pad.l + (d - d0) / Math.max(1, d1 - d0) * (W - pad.l - pad.r), Y = v => pad.t + (1 - (v - ymin) / (ymax - ymin)) * (Hh - pad.t - pad.b);
     const path = pts => pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
-    let g = `<rect x="${pad.l}" y="${Y(st.bandHi)}" width="${W - pad.l - pad.r}" height="${Math.max(0, Y(st.bandLo) - Y(st.bandHi))}" fill="rgba(52,211,153,.07)" stroke="rgba(52,211,153,.25)" stroke-dasharray="3 3"/>`;
+    let g = `<rect x="${pad.l}" y="${Y(st.bandHi)}" width="${W - pad.l - pad.r}" height="${Math.max(0, Y(st.bandLo) - Y(st.bandHi))}" fill="rgba(34,180,90,.07)" stroke="rgba(34,180,90,.25)" stroke-dasharray="3 3"/>`;
     const step = (ymax - ymin) > 1.2 ? .5 : (ymax - ymin) > .6 ? .2 : .1;
     for (let v = Math.ceil(ymin / step) * step; v <= ymax; v += step)
-      g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.05)"/><text x="${pad.l - 5}" y="${Y(v) + 3.5}" fill="#5f748a" font-size="9" text-anchor="end">${v.toFixed(1)}</text>`;
-    if (band.length) g += `<path d="${band.map((b, i) => (i ? "L" : "M") + X(b[0]) + " " + Y(b[2])).join(" ")} ${band.slice().reverse().map(b => "L" + X(b[0]) + " " + Y(b[1])).join(" ")} Z" fill="rgba(34,211,238,.16)"/>`;
-    g += `<line x1="${X(o)}" x2="${X(o)}" y1="${pad.t}" y2="${Hh - pad.b}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 3"/><text x="${X(o) + 3}" y="${pad.t + 8}" fill="#8ea3b8" font-size="9">today</text>`;
+      g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.05)"/><text x="${pad.l - 5}" y="${Y(v) + 3.5}" fill="#5f7f7a" font-size="9" text-anchor="end">${v.toFixed(1)}</text>`;
+    if (band.length) g += `<path d="${band.map((b, i) => (i ? "L" : "M") + X(b[0]) + " " + Y(b[2])).join(" ")} ${band.slice().reverse().map(b => "L" + X(b[0]) + " " + Y(b[1])).join(" ")} Z" fill="rgba(0,229,212,.16)"/>`;
+    g += `<line x1="${X(o)}" x2="${X(o)}" y1="${pad.t}" y2="${Hh - pad.b}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 3"/><text x="${X(o) + 3}" y="${pad.t + 8}" fill="#8eaba6" font-size="9">today</text>`;
     if (fc.length) g += `<path d="${path(fc)}" fill="none" stroke="${MODELS[m].color}" stroke-width="2" stroke-linejoin="round"/>`;
-    obs.forEach(([d, y]) => { const fut = d > o; g += `<circle cx="${X(d)}" cy="${Y(y)}" r="${fut ? 2.2 : 2.4}" fill="${fut ? "none" : "#e6eef6"}" stroke="${fut ? "#8ea3b8" : "none"}" stroke-width="1"/>`; });
+    obs.forEach(([d, y]) => { const fut = d > o; g += `<circle cx="${X(d)}" cy="${Y(y)}" r="${fut ? 2.2 : 2.4}" fill="${fut ? "none" : "#e6f2f0"}" stroke="${fut ? "#8eaba6" : "none"}" stroke-width="1"/>`; });
     const p = RI.pred(m, o + h, s); if (p != null) g += `<circle cx="${X(o + h)}" cy="${Y(p)}" r="5.5" fill="${RI.phHex(p)}" stroke="#fff" stroke-width="2"/>`;
-    [d0, Math.round((d0 + d1) / 2), d1].forEach((d, i) => g += `<text x="${X(d)}" y="${Hh - 6}" fill="#5f748a" font-size="9" text-anchor="${["start", "middle", "end"][i]}">${RI.fmtDate(d, { year: undefined })}</text>`);
+    [d0, Math.round((d0 + d1) / 2), d1].forEach((d, i) => g += `<text x="${X(d)}" y="${Hh - 6}" fill="#5f7f7a" font-size="9" text-anchor="${["start", "middle", "end"][i]}">${RI.fmtDate(d, { year: undefined })}</text>`);
     svg.innerHTML = g;
     $("#nChartLeg").textContent = showBand ? "dots observed · line forecast · band 90 %" : "dots observed · line forecast";
   }
@@ -196,13 +196,13 @@
     const k = RI.key(), list = RI.modelsFor(), max = Math.max(...list.map(m => RI.D.mae[k][m]));
     $("#nCmp").innerHTML = list.slice().sort((a, b) => RI.D.mae[k][a] - RI.D.mae[k][b]).map(m => `
       <div style="display:grid;grid-template-columns:112px 1fr 46px;gap:8px;align-items:center;font-size:11.5px;color:${m === state.model ? "var(--text)" : "var(--muted)"}">
-        <span>${MODELS[m].short}</span><span style="height:6px;border-radius:4px;background:rgba(148,197,233,.08);overflow:hidden"><i style="display:block;height:100%;width:${(RI.D.mae[k][m] / max * 100).toFixed(1)}%;background:${MODELS[m].color};opacity:${m === state.model ? 1 : .55}"></i></span>
+        <span>${MODELS[m].short}</span><span style="height:6px;border-radius:4px;background:rgba(150,214,204,.08);overflow:hidden"><i style="display:block;height:100%;width:${(RI.D.mae[k][m] / max * 100).toFixed(1)}%;background:${MODELS[m].color};opacity:${m === state.model ? 1 : .55}"></i></span>
         <span class="num" style="text-align:right">${RI.D.mae[k][m].toFixed(3)}</span></div>`).join("");
   }
   function renderCounts() {
     const c = { healthy: 0, watch: 0, warning: 0, critical: 0 };
     S.forEach((st, s) => { if (state.basin && st.basinKey !== state.basin) return; const l = RI.statusOf(s).level; if (l in c) c[l]++; });
-    $("#nCounts").innerHTML = RI.SEV.map(x => `<div class="nk" data-k="${x.id}" title="${x.desc}. Click to jump between these stations."><div class="k"><i style="background:${x.color}"></i>${x.name}</div><div class="v num">${c[x.id]}</div></div>`).join("");
+    $("#nCounts").innerHTML = RI.SEV.map(x => `<div class="nk" data-k="${x.id}" title="${x.desc}. Click to jump between these stations."><div class="v">${RI.sevIcon(x.id, 15)}<b class="num" style="color:${c[x.id] ? x.color : "var(--faint)"}">${c[x.id]}</b></div><div class="k">${x.name}</div></div>`).join("");
   }
 
   RI.views.network = {

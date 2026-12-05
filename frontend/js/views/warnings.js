@@ -5,8 +5,8 @@
 (function () {
   const RI = window.RI, { $, $$, S, state, MODELS } = RI;
   let el, picker, src = "gwnA", cTl, cHeat, cRule;
-  const RULES = { "Graph WaveNet probability": "#22d3ee", "LightGBM probability": "#a78bfa", "Graph WaveNet point forecast": "#67e8f9", "LightGBM point forecast": "#c4b5fd",
-    "Graph WaveNet interval (ACI-LW)": "#2dd4bf", "LightGBM interval (ACI-LW)": "#818cf8", "Today abnormal": "#94a3b8", "Classifier": "#fbbf24" };
+  const RULES = { "Graph WaveNet probability": "#00e5d4", "LightGBM probability": "#a78bfa", "Graph WaveNet point forecast": "#b2eee5", "LightGBM point forecast": "#c4b5fd",
+    "Graph WaveNet interval (ACI-LW)": "#4fbfb0", "LightGBM interval (ACI-LW)": "#818cf8", "Today abnormal": "#94a3b8", "Classifier": "#f2d02c" };
 
   function init(root) {
     el = root;
@@ -63,7 +63,7 @@
     const s = state.station, tgt = RI.target(), iv = RI.interval(src, tgt, s, kk()), sev = RI.sevOfP(iv && iv.p);
     const p = RI.pred(src, tgt, s, kk()), obs = RI.obsPH(tgt, s), st = S[s];
     $("#wDate").textContent = `${RI.fmtDate(state.origin, { weekday: "short" })} → status for ${RI.fmtDate(tgt)}`;
-    const c = sev ? sev.color : "#5f748a";
+    const c = sev ? sev.color : "#5f7f7a";
     $("#wBeacon").innerHTML = `<div class="ring" style="color:${c};background:radial-gradient(circle,${c}22,transparent 70%);border:2px solid ${c}">
         <div class="in"><b style="color:${c}">${iv && iv.p != null ? Math.round(iv.p * 100) + "%" : "–"}</b><span>P(abnormal)</span></div></div>
       <div style="flex:1;min-width:0">
@@ -105,17 +105,17 @@
     cTl.setOption({
       grid: { left: 50, right: 20, top: 30, bottom: 60 }, legend: { top: 0, data: ["P(abnormal)", "Observed abnormal day"] },
       tooltip: { trigger: "axis", formatter: ps => { const i = ps[0].dataIndex; return `<b>${RI.fmtDate(ds[i], { weekday: "short" })}</b><br>` +
-        RI.charts.tipRow("#22d3ee", "P(abnormal)", pv[i] == null ? "–" : Math.round(pv[i] * 100) + "%") + RI.charts.tipRow("#e6eef6", "Observed pH", RI.fmt(RI.obsPH(ds[i], s))) +
-        (ab[i] ? `<span style="color:#f87171">abnormal day</span>` : ""); } },
+        RI.charts.tipRow("#00e5d4", "P(abnormal)", pv[i] == null ? "–" : Math.round(pv[i] * 100) + "%") + RI.charts.tipRow("#e6f2f0", "Observed pH", RI.fmt(RI.obsPH(ds[i], s))) +
+        (ab[i] ? `<span style="color:#d42f4f">abnormal day</span>` : ""); } },
       xAxis: { type: "category", data: X, boundaryGap: false, axisLabel: { formatter: v => new Date(v + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) } },
       yAxis: { type: "value", min: 0, max: 1.1, interval: .25, axisLabel: { formatter: v => v > 1 ? "" : Math.round(v * 100) + "%" } },
       dataZoom: [{ type: "slider", height: 18, bottom: 10 }, { type: "inside" }],
       series: [
-        { name: "P(abnormal)", type: "line", data: pv, symbol: "none", lineStyle: { color: "#22d3ee", width: 1.8 }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(34,211,238,.35)" }, { offset: 1, color: "rgba(34,211,238,0)" }]) },
-          markArea: { silent: true, itemStyle: { color: "rgba(251,146,60,.13)" }, data: areas },
-          markLine: { symbol: "none", silent: true, data: [{ yAxis: .25, lineStyle: { color: "#fb923c", type: "dashed" }, label: { formatter: "alarm 0.25", color: "#fb923c" } },
-            ...(tgt >= RI.T0 ? [{ xAxis: RI.dateOf(tgt), lineStyle: { color: "rgba(230,238,246,.5)" }, label: { formatter: "selected", color: "#c4d3e2" } }] : [])] } },
-        { name: "Observed abnormal day", type: "scatter", data: ab, symbol: "rect", symbolSize: [3, 10], itemStyle: { color: "#f87171" } },
+        { name: "P(abnormal)", type: "line", data: pv, symbol: "none", lineStyle: { color: "#00e5d4", width: 1.8 }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(0,229,212,.35)" }, { offset: 1, color: "rgba(0,229,212,0)" }]) },
+          markArea: { silent: true, itemStyle: { color: "rgba(245,121,42,.13)" }, data: areas },
+          markLine: { symbol: "none", silent: true, data: [{ yAxis: .25, lineStyle: { color: "#f5792a", type: "dashed" }, label: { formatter: "alarm 0.25", color: "#f5792a" } },
+            ...(tgt >= RI.T0 ? [{ xAxis: RI.dateOf(tgt), lineStyle: { color: "rgba(230,242,240,.5)" }, label: { formatter: "selected", color: "#c2d8d4" } }] : [])] } },
+        { name: "Observed abnormal day", type: "scatter", data: ab, symbol: "rect", symbolSize: [3, 10], itemStyle: { color: "#d42f4f" } },
       ],
     }, true);
   }
@@ -132,9 +132,9 @@
       grid: { left: 8, right: 70, top: 10, bottom: 50, containLabel: true },
       tooltip: { formatter: p => `<b>${RI.esc(S[stl[p.value[1]]].name)}</b><br>${S[stl[p.value[1]]].basinKey} basin · ${RI.fmtDate(RI.T0 + p.value[0])}<br>P(abnormal) ${Math.round(p.value[2] * 100)}%` },
       xAxis: { type: "category", data: Array.from({ length: RI.NT }, (_, i) => RI.dateOf(RI.T0 + i)), axisLabel: { formatter: v => new Date(v + "T12:00:00").toLocaleDateString("en-GB", { month: "short" }), interval: 29 } },
-      yAxis: { type: "category", data: stl.map(s => `${S[s].basinKey.slice(0, 3)} · ${S[s].site}`), axisLabel: { fontSize: 9, color: "#8ea3b8" } },
-      visualMap: { min: 0, max: 1, calculable: false, orient: "vertical", right: 0, top: "middle", itemHeight: 160, text: ["100%", "0%"], textStyle: { color: "#8ea3b8", fontSize: 10 },
-        inRange: { color: ["#0b1626", "#134e4a", "#34d399", "#fbbf24", "#fb923c", "#f87171"] } },
+      yAxis: { type: "category", data: stl.map(s => `${S[s].basinKey.slice(0, 3)} · ${S[s].site}`), axisLabel: { fontSize: 9, color: "#8eaba6" } },
+      visualMap: { min: 0, max: 1, calculable: false, orient: "vertical", right: 0, top: "middle", itemHeight: 160, text: ["100%", "0%"], textStyle: { color: "#8eaba6", fontSize: 10 },
+        inRange: { color: ["#0b1f1e", "#006a62", "#22b45a", "#f2d02c", "#f5792a", "#d42f4f"] } },
       series: [{ type: "heatmap", data, progressive: 4000, emphasis: { itemStyle: { borderColor: "#fff", borderWidth: 1 } } }],
     }, true);
   }
@@ -150,8 +150,8 @@
       xAxis: { type: "log", name: "false alarms per station per month (log)", nameLocation: "middle", nameGap: 28, min: .1, max: 30 },
       yAxis: { type: "value", name: "abnormal days caught", nameLocation: "middle", nameGap: 36, min: 0, max: 100, axisLabel: { formatter: v => v + "%" } },
       series: [{ type: "scatter", data: rows.map(r => ({ value: [Math.max(.1, r.false_alarms_per_station_30d), +(r.recall * 100).toFixed(1)], symbolSize: 10 + 26 * r.PR_AUC,
-        itemStyle: { color: RULES[r.rule] || "#8ea3b8", borderColor: r.rule.startsWith(src === "gwnA" ? "Graph WaveNet prob" : "LightGBM prob") ? "#fff" : "transparent", borderWidth: 2, opacity: .9 } })),
-        label: { show: true, position: "right", fontSize: 9.5, color: "#8ea3b8", formatter: p => rows[p.dataIndex].rule.replace("Graph WaveNet", "GWN").replace(" (ACI-LW)", "") } }],
+        itemStyle: { color: RULES[r.rule] || "#8eaba6", borderColor: r.rule.startsWith(src === "gwnA" ? "Graph WaveNet prob" : "LightGBM prob") ? "#fff" : "transparent", borderWidth: 2, opacity: .9 } })),
+        label: { show: true, position: "right", fontSize: 9.5, color: "#8eaba6", formatter: p => rows[p.dataIndex].rule.replace("Graph WaveNet", "GWN").replace(" (ACI-LW)", "") } }],
     }, true);
   }
 
