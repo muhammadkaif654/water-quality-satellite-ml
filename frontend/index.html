@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Intelligence · AI river pH forecasting and early warning</title>
+<meta name="description" content="River Intelligence: honest river pH forecasting, calibrated uncertainty and early warnings at 37 USGS stations (AI 3002, Group 31, FAST-NUCES).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="v-overview">
+<canvas id="scene" aria-label="3D river network of the 37 monitoring stations"></canvas>
+<div id="labels"></div>
+<div id="tip"></div>
+
+<!-- ============================================================ sidebar -->
+<aside id="sidebar">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
+      <path d="M20 3C20 3 7 17.5 7 25.5a13 13 0 0 0 26 0C33 17.5 20 3 20 3z" fill="url(#lg)"/>
+      <path d="M11 26c3-2.6 6-2.6 9 0s6 2.6 9 0" stroke="#050b16" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M12.5 31c2.5-2 5-2 7.5 0s5 2 7.5 0" stroke="#050b16" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".6"/>
+    </svg>
+    <div class="txt"><div class="t">RIVER <span>INTELLIGENCE</span></div><div class="s">pH forecasting &amp; early warning</div></div>
+  </div>
+  <nav id="nav" aria-label="Sections">
+    <div class="nav-h">Monitor</div>
+    <button class="nav-i" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Overview</span><i class="n">01</i></button>
+    <button class="nav-i" data-view="network"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="13" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="18" r="2"/><path d="m6.7 7.2 3.8 4.2M17.4 6.3l-4 5.2M10.6 14.3 7.3 17.6M13.6 14.2l2.9 2.6"/></svg><span>River Network</span><i class="n">02</i></button>
+    <div class="nav-h">Models</div>
+    <button class="nav-i" data-view="forecast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l5-5 4 3 4-6"/><path d="M16 9l5-3" stroke-dasharray="2 2"/><path d="M3 21h18"/></svg><span>Forecasting</span><i class="n">03</i></button>
+    <button class="nav-i" data-view="models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3v6L4 18a2 2 0 0 0 1.8 3h12.4A2 2 0 0 0 20 18l-5-9V3"/><path d="M8 3h8M7 14h10"/></svg><span>Model Laboratory</span><i class="n">04</i></button>
+    <button class="nav-i" data-view="uncertainty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12c3-6 6-6 9 0s6 6 9 0"/><path d="M3 8c3-5 6-5 9 0s6 5 9 0" opacity=".45"/><path d="M3 16c3-5 6-5 9 0s6 5 9 0" opacity=".45"/></svg><span>Uncertainty</span><i class="n">05</i></button>
+    <div class="nav-h">Operations</div>
+    <button class="nav-i" data-view="warnings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span>Early Warnings</span><i class="n">06</i></button>
+    <button class="nav-i" data-view="soft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2" width="10" height="7" rx="1.5"/><path d="M12 9v4M8 21h8M10 13h4l1 8H9z"/></svg><span>Soft Sensor</span><i class="n">07</i></button>
+    <button class="nav-i" data-view="external"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 14l3 3 6-6"/></svg><span>External Validation</span><i class="n">08</i></button>
+    <div class="nav-h">Research</div>
+    <button class="nav-i" data-view="research"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5 2.5 2.5 0 0 0 6.5 24H20"/><path d="M8 7h8M8 11h6"/></svg><span>Research &amp; Methods</span><i class="n">09</i></button>
+  </nav>
+  <div class="side-foot">
+    <button id="collapse" title="Collapse sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg><span class="txt">Collapse</span></button>
+    <div class="txt" style="margin-top:10px">AI 3002 · Group 31 · FAST-NUCES</div>
+  </div>
+</aside>
+
+<!-- ============================================================ top bar -->
+<header id="topbar">
+  <div><h1 id="vTitle">Overview</h1></div>
+  <span class="crumb" id="vCrumb"></span>
+  <span class="chip hide-md" title="Model outputs are replayed from the 2017 test period; this is not a live feed"><span class="dot"></span>Replay · <b>2017 test period</b></span>
+  <span class="chip hide-md" id="dataChip" title="Date the dashboard data were exported from the result files"></span>
+  <div class="top-sp"></div>
+  <label class="ctl hide-sm">Basin
+    <select id="basinSel" aria-label="Selected river basin"><option value="">All 4 basins</option></select></label>
+  <label class="ctl hide-sm">Forecast made on
+    <input type="date" id="dateSel" aria-label="Replay date"></label>
+  <button class="iconbtn" id="btnNotif" title="Notifications: stations with a raised alarm on the selected day" aria-label="Notifications">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    <span class="badge" id="notifN" style="display:none">0</span></button>
+  <a class="iconbtn" href="https://github.com/muhammadkaif654/water-quality-satellite-ml" target="_blank" rel="noopener" title="GitHub repository" aria-label="GitHub repository">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg></a>
+</header>
+<div id="notif" class="card glass" role="dialog" aria-label="Notifications"></div>
+<div id="scrim"></div>
+
+<!-- ============================================================ views (filled by js/views/*.js) -->
+<main>
+  <section class="view" id="v-overview"></section>
+  <section class="view" id="v-network"></section>
+  <section class="view solid" id="v-forecast"></section>
+  <section class="view solid" id="v-models"></section>
+  <section class="view solid" id="v-uncertainty"></section>
+  <section class="view solid" id="v-warnings"></section>
+  <section class="view solid" id="v-soft"></section>
+  <section class="view solid" id="v-external"></section>
+  <section class="view solid" id="v-research"></section>
+</main>
+
+<div id="loader"><div class="box"><div class="wave"></div><h3>RIVER <span>INTELLIGENCE</span></h3><p id="loadText">Building the river network&hellip;</p><div class="bar"><i></i></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="data/app_data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/views/overview.js"></script>
+<script src="js/views/network.js"></script>
+<script src="js/views/forecast.js"></script>
+<script src="js/views/models.js"></script>
+<script src="js/views/uncertainty.js"></script>
+<script src="js/views/warnings.js"></script>
+<script src="js/views/soft.js"></script>
+<script src="js/views/external.js"></script>
+<script src="js/views/research.js"></script>
+<script src="js/main.js"></script>
+
+<!-- ============================================================ 3D river scene (Three.js) -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
+import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
+import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
+
+const RI = window.RI, D = RI.D, S = RI.S, state = RI.state, $ = RI.$;
+const phColor = ph => new THREE.Color(RI.phHex(ph));
+
+/* ============================================================ renderer, scene */
+const canvas = $("#scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // the terrain is static: redraw the shadow map only when something moves (see frame)
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x081a2b, 0.0022);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 4000);
+camera.position.set(-60, 330, 420);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.maxPolarAngle = 1.32; controls.minDistance = 25; controls.maxDistance = 560;
+controls.autoRotateSpeed = 0.3;
+
+// post-processing: scene (4x MSAA; the composer's buffers ignore the renderer's antialias) -> bloom ->
+// tilt-shift (sharp band at the look-at point, blur above and below: the miniature-diorama look) -> vignette -> output
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type:THREE.HalfFloatType, samples:4 }));
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.45, 0.85);
+composer.addPass(bloom);
+const TILT = 1.5;
+const tiltH = new ShaderPass(HorizontalTiltShiftShader), tiltV = new ShaderPass(VerticalTiltShiftShader);
+composer.addPass(tiltH); composer.addPass(tiltV);
+const vignette = new ShaderPass(VignetteShader);
+vignette.uniforms.offset.value = 1.1; vignette.uniforms.darkness.value = 1.0;   // darkness > 1 mixes towards negative colours (magenta corners after tone mapping)
+composer.addPass(vignette);
+composer.addPass(new OutputPass());
+function sizeTilt(){ tiltH.uniforms.h.value = TILT / innerWidth; tiltV.uniforms.v.value = TILT / innerHeight; }
+sizeTilt();
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), new THREE.ShaderMaterial({
+  side:THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{ top:{value:new THREE.Color("#030813")}, mid:{value:new THREE.Color("#0a1d33")}, bot:{value:new THREE.Color("#123a4f")} },
+  vertexShader:`varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`uniform vec3 top,mid,bot; varying vec3 vP;
+    void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(bot, mid, smoothstep(-0.15, 0.08, h));
+      gl_FragColor = vec4(c, 1.); }`
+}));
+scene.add(sky);
+{ const g = new THREE.BufferGeometry(), n = 900, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){ const th = Math.random()*Math.PI*2, ph = Math.acos(Math.random()*0.85 + 0.15), r = 1500;
+    p.set([r*Math.sin(ph)*Math.cos(th), r*Math.cos(ph), r*Math.sin(ph)*Math.sin(th)], i*3); }
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xbfe9ff, size:2, sizeAttenuation:false, fog:false, transparent:true, opacity:.7 }))); }
+/* lighting: a low warm sun with soft shadows over both dioramas, a cool rim, and image-based light from a
+   small sky in the app's own colours (gives the station orbs real reflections and the slopes a sky-tinted fill) */
+scene.add(new THREE.HemisphereLight(0x9cc8ff, 0x22352a, .6));
+const SUN_DIR = new THREE.Vector3(-200, 165, 140).normalize(), MID = new THREE.Vector3(235, 0, 0);
+const sun = new THREE.DirectionalLight(0xffd6a8, 2.3);
+sun.position.copy(MID).addScaledVector(SUN_DIR, 520); sun.target.position.copy(MID);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left:-470, right:470, top:330, bottom:-330, near:10, far:1100 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.45; sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+const rim = new THREE.DirectionalLight(0x4fd1ff, 0.7); rim.position.set(200, 80, -200); scene.add(rim);
+{
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side:THREE.BackSide,
+    uniforms:{ top:{value:new THREE.Color("#1b3a5c")}, mid:{value:new THREE.Color("#2a5a70")}, bot:{value:new THREE.Color("#0d1f1a")} },
+    vertexShader:sky.material.vertexShader, fragmentShader:sky.material.fragmentShader })));
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 8), new THREE.MeshBasicMaterial({ color:new THREE.Color(0xffd6a8).multiplyScalar(7) }));
+  disc.position.copy(SUN_DIR).multiplyScalar(8); envScene.add(disc);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+
+/* ============================================================ noise */
+function hash(x, y){ const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, y){ const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+  const a = hash(xi, yi), b = hash(xi+1, yi), c = hash(xi, yi+1), d = hash(xi+1, yi+1);
+  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v; }
+function fbm(x, y){ let s = 0, a = .5, f = 1; for (let i = 0; i < 5; i++){ s += a * vnoise(x*f, y*f); f *= 2.03; a *= .5; } return s; }
+function rand(seed){ let t = seed + 0x6D2B79F5; return () => { t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ============================================================ regions and rivers (schematic network) */
+const REGION_OFFSET = { atlanta:new THREE.Vector3(0,0,0), coast:new THREE.Vector3(470,0,0) };
+const world = s => new THREE.Vector3(S[s].x, 0, S[s].z).add(REGION_OFFSET[S[s].region]);
+const width = s => S[s].area == null ? 7.5 : 2.2 + 1.15 * Math.log1p(S[s].area);
+
+const waterUniforms = { uTime:{value:0}, uPulseC:{value:new THREE.Vector3()}, uPulse:{value:-1}, uDim:{value:1} };
+const waterVS = `attribute float aT; varying vec2 vUv; varying float vT; varying vec3 vW;
+  void main(){ vUv = uv; vT = aT; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const waterFS = `uniform float uTime, uPulse, uDim, uFade; uniform vec3 uPulseC, uA, uB; uniform float uFlow;
+  varying vec2 vUv; varying float vT; varying vec3 vW;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
+    return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
+  void main(){
+    vec3 c = mix(uA, uB, smoothstep(0., 1., vT));
+    vec2 q = vec2(vUv.x*.55 - uTime*.42*uFlow, vUv.y*2.2);
+    float k = n(q*2.6)*.6 + n(q*6.3 + vec2(-uTime*.6*uFlow, 0.))*.4;
+    float streak = smoothstep(.58, .93, k);
+    float edge = smoothstep(0., .2, vUv.y) * smoothstep(1., .8, vUv.y);
+    vec3 col = mix(c*.12, c*.58, .3 + .7*edge);
+    col += streak*.22*mix(c, vec3(.85, .97, 1.), .55);
+    col += (1. - edge)*.12*vec3(.7, .92, 1.);
+    float d = distance(vW.xz, uPulseC.xz);
+    float ring = uPulse < 0. ? 0. : exp(-pow((d - uPulse)*.22, 2.)) * (1. - clamp(uPulse/260., 0., 1.));
+    col += ring*vec3(.55, 1., .98)*1.4;
+    float f = uDim * uFade;
+    gl_FragColor = vec4(col * f, .93 * mix(.35, 1., f));
+  }`;
+function waterMat(a, b, flow = 1){
+  return new THREE.ShaderMaterial({ vertexShader:waterVS, fragmentShader:waterFS, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    uniforms:{ ...waterUniforms, uA:{value:a.clone()}, uB:{value:b.clone()}, uFlow:{value:flow}, uFade:{value:1} } });
+}
+function riverCurve(a, b, seed){
+  const A = world(a), B = world(b), d = B.clone().sub(A), L = d.length(), perp = new THREE.Vector3(-d.z, 0, d.x).normalize();
+  const r = rand(seed), pts = [A];
+  for (const f of [.3, .62]) pts.push(A.clone().addScaledVector(d, f).addScaledVector(perp, (r() - .5) * L * .32));
+  pts.push(B);
+  return new THREE.CatmullRomCurve3(pts, false, "centripetal");
+}
+function ribbon(curve, w0, w1, segs = 64){
+  const pos = [], uv = [], at = [], idx = [], L = curve.getLength(), wm = (w0 + w1) / 2;
+  for (let i = 0; i <= segs; i++){
+    const t = i / segs, p = curve.getPointAt(t), tg = curve.getTangentAt(t), n = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
+    const w = (w0 + (w1 - w0) * t) / 2;
+    const l = p.clone().addScaledVector(n, w), r = p.clone().addScaledVector(n, -w);
+    pos.push(l.x, .15, l.z, r.x, .15, r.z); uv.push(t * L / wm, 0, t * L / wm, 1); at.push(t, t);
+    if (i < segs){ const k = i * 2; idx.push(k, k+1, k+2, k+1, k+3, k+2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("aT", new THREE.Float32BufferAttribute(at, 1));
+  g.setIndex(idx);
+  return g;
+}
+const rivers = [], riverPts = { atlanta:[], coast:[] };
+D.edges.forEach((e, i) => {
+  const curve = riverCurve(e.from, e.to, 101 + i * 17);
+  const mesh = new THREE.Mesh(ribbon(curve, width(e.from), width(e.to)), waterMat(new THREE.Color(), new THREE.Color()));
+  mesh.renderOrder = 2; scene.add(mesh);
+  rivers.push({ from:e.from, to:e.to, curve, mesh });
+  curve.getSpacedPoints(60).forEach(p => riverPts[S[e.from].region].push([p.x, p.z, (width(e.from) + width(e.to)) / 2]));
+});
+S.forEach((st, s) => {
+  if (D.edges.some(e => e.from === s || e.to === s)) return;
+  const c = world(s), a = c.clone().add(new THREE.Vector3(-40, 0, -22)), b = c.clone().add(new THREE.Vector3(34, 0, 26));
+  const curve = new THREE.CatmullRomCurve3([a, c.clone().add(new THREE.Vector3(-14, 0, 4)), c, b], false, "centripetal");
+  const mesh = new THREE.Mesh(ribbon(curve, 2.5, 4.5), waterMat(new THREE.Color(), new THREE.Color()));
+  mesh.renderOrder = 2; scene.add(mesh);
+  rivers.push({ from:s, to:s, curve, mesh, stub:true });
+  curve.getSpacedPoints(60).forEach(p => riverPts[st.region].push([p.x, p.z, 3.5]));
+});
+const pools = S.map((st, s) => {
+  const r = width(s) * .5 + .3, m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(new THREE.Color(), new THREE.Color(), 0.4));
+  m.geometry.setAttribute("aT", new THREE.Float32BufferAttribute(new Array(m.geometry.attributes.position.count).fill(0), 1));
+  m.rotation.x = -Math.PI / 2; m.position.copy(world(s)).setY(.17); m.renderOrder = 3; scene.add(m); return m;
+});
+
+/* ============================================================ terrain dioramas */
+const terrains = [];
+const terrainGroup = new THREE.Group(); scene.add(terrainGroup);
+function buildTerrain(region){
+  const off = REGION_OFFSET[region], size = 250, seg = 170, pts = riverPts[region];
+  const cell = 16, grid = new Map(), gk = (i, j) => i + "," + j;
+  pts.forEach(p => { const k = gk(Math.floor(p[0] / cell), Math.floor(p[1] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(p); });
+  const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
+  const pos = g.attributes.position, col = [], c = new THREE.Color();
+  const pal = [["#0f2c28",0],["#183f34",.12],["#205340",.3],["#2b6447",.52],["#447552",.75],["#68875f",1]];
+  const coastX = region === "coast" ? Math.max(...S.filter(s => s.region === "coast").map(s => s.x)) + 22 : Infinity;
+  for (let i = 0; i < pos.count; i++){
+    const lx = pos.getX(i), lz = pos.getZ(i), x = lx + off.x, z = lz + off.z;
+    let dmin = 1e9, wv = 3;
+    const ci = Math.floor(x / cell), cj = Math.floor(z / cell);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++){
+      const arr = grid.get(gk(ci + a, cj + b)); if (!arr) continue;
+      for (const p of arr){ const dx = p[0] - x, dz = p[1] - z, d = dx*dx + dz*dz; if (d < dmin){ dmin = d; wv = p[2]; } }
+    }
+    dmin = Math.sqrt(dmin);
+    let hgt = 1.5 + Math.pow(fbm(x * .015 + 7, z * .015 + 3), 1.5) * 21 + fbm(x * .06, z * .06) * 3.2;
+    const carve = THREE.MathUtils.smoothstep(dmin, wv * .6, wv * .6 + 11);
+    hgt = THREE.MathUtils.lerp(-1.4, hgt, carve);
+    const edge = Math.max(Math.abs(lx), Math.abs(lz)) / (size / 2);
+    hgt -= THREE.MathUtils.smoothstep(edge, .82, 1.0) * 14;
+    if (region === "coast") hgt -= THREE.MathUtils.smoothstep(lx, coastX - 6, coastX + 24) * 22;
+    pos.setY(i, hgt);
+    const t = THREE.MathUtils.clamp((hgt + 1.5) / 22, 0, 1);
+    let k = 0; while (k < pal.length - 2 && t > pal[k + 1][1]) k++;
+    const f = (t - pal[k][1]) / (pal[k + 1][1] - pal[k][1]);
+    c.set(pal[k][0]).lerp(new THREE.Color(pal[k + 1][0]), THREE.MathUtils.clamp(f, 0, 1));
+    if (carve < .4 && hgt < 1.2) c.lerp(new THREE.Color("#2b4a46"), .5);
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, flatShading:true, roughness:.93, metalness:.02, envMapIntensity:.55 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.position.copy(off); terrainGroup.add(mesh);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(size, 18, size), new THREE.MeshStandardMaterial({ color:0x0a1a24, roughness:.9 }));
+  base.receiveShadow = true;
+  base.position.copy(off).setY(-20); scene.add(base);
+  const rimL = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(size, 18, size)), new THREE.LineBasicMaterial({ color:0x22d3ee, transparent:true, opacity:.35 }));
+  rimL.position.copy(base.position); scene.add(rimL);
+  let sea = null;
+  if (region === "coast"){
+    sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), waterMat(new THREE.Color("#1d6f8a"), new THREE.Color("#1d6f8a"), .25));
+    sea.geometry.setAttribute("aT", new THREE.Float32BufferAttribute([0,0,0,0], 1));
+    sea.rotation.x = -Math.PI / 2; sea.position.copy(off).setY(-.6); sea.renderOrder = 1; scene.add(sea);
+  }
+  terrains.push({ region, mesh, mat, base, rimL, sea });
+}
+buildTerrain("atlanta"); buildTerrain("coast");
+
+/* ============================================================ flow particles on the schematic rivers */
+const flow = [];
+rivers.forEach((r, ri) => { const n = r.stub ? 14 : 26; for (let i = 0; i < n; i++) flow.push({ ri, t:Math.random(), sp:.035 + Math.random() * .045, o:(Math.random() - .5) * .7 }); });
+const fpos = new Float32Array(flow.length * 3), fgeo = new THREE.BufferGeometry();
+fgeo.setAttribute("position", new THREE.BufferAttribute(fpos, 3));
+const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.35, "rgba(190,250,255,.75)"); gr.addColorStop(1, "rgba(120,220,255,0)");
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const fmat = new THREE.PointsMaterial({ size:1.7, map:dotTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:0xcff8ff });
+const particles = new THREE.Points(fgeo, fmat); particles.renderOrder = 4; scene.add(particles);
+function stepParticles(dt){
+  flow.forEach((f, i) => {
+    const r = rivers[f.ri]; f.t += f.sp * dt * (r.stub ? .6 : 1) * (60 / Math.max(r.curve.getLength(), 30)); if (f.t > 1) f.t -= 1;
+    const p = r.curve.getPointAt(f.t), tg = r.curve.getTangentAt(f.t), w = (width(r.from) + (width(r.to) - width(r.from)) * f.t) / 2;
+    fpos[i*3] = p.x - tg.z * f.o * w; fpos[i*3 + 1] = .45; fpos[i*3 + 2] = p.z + tg.x * f.o * w;
+  });
+  fgeo.attributes.position.needsUpdate = true;
+}
+
+/* ============================================================ station graph (the model's real input graph) */
+// Basin graph: each station linked to its 5 nearest stations in the same basin, Gaussian distance weights
+// (results/phase2/tables/graph_edges.csv). Flow graph: the same links pointing downstream, from smaller to larger
+// drainage area; links touching a tidal station (no drainage area) stay two-way, as in the paper.
+const graphGroup = new THREE.Group(); graphGroup.visible = false; scene.add(graphGroup);
+const glinks = D.graph.map(e => {
+  const A = world(e.a).setY(9), B = world(e.b).setY(9), mid = A.clone().add(B).multiplyScalar(.5);
+  mid.y += 6 + A.distanceTo(B) * .22;
+  const curve = new THREE.QuadraticBezierCurve3(A, mid, B);
+  const col = new THREE.Color(RI.basinColor(S[e.a].basinKey));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, .14 + .42 * e.w, 6, false),
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.25 + .6 * e.w, depthWrite:false, blending:THREE.AdditiveBlending }));
+  graphGroup.add(tube);
+  const aa = S[e.a].area, ab = S[e.b].area, known = aa != null && ab != null;
+  const dir = !known ? 0 : (aa < ab ? 1 : -1);          // +1: a -> b downstream, -1: b -> a, 0: two-way (tidal)
+  return { ...e, curve, tube, col, dir, base:.25 + .6 * e.w };
+});
+// arrows for the flow graph
+const arrowGeo = new THREE.ConeGeometry(1.1, 3.2, 10); arrowGeo.rotateX(Math.PI / 2);
+const arrows = glinks.filter(l => l.dir !== 0).map(l => {
+  const m = new THREE.Mesh(arrowGeo, new THREE.MeshBasicMaterial({ color:l.col, transparent:true, opacity:.9 }));
+  const t = .55, p = l.curve.getPointAt(t), tg = l.curve.getTangentAt(t).multiplyScalar(l.dir);
+  m.position.copy(p); m.lookAt(p.clone().add(tg)); m.visible = false; graphGroup.add(m);
+  return { l, m };
+});
+// pulses travelling along the links
+const gp = []; glinks.forEach((l, li) => { for (let i = 0; i < 2; i++) gp.push({ li, t:Math.random(), sp:.12 + Math.random() * .1, odd:i === 1 }); });
+const gpos = new Float32Array(gp.length * 3), gcol = new Float32Array(gp.length * 3), ggeo = new THREE.BufferGeometry();
+ggeo.setAttribute("position", new THREE.BufferAttribute(gpos, 3)); ggeo.setAttribute("color", new THREE.BufferAttribute(gcol, 3));
+gp.forEach((p, i) => { const c = glinks[p.li].col; gcol.set([c.r, c.g, c.b], i * 3); });
+const gpts = new THREE.Points(ggeo, new THREE.PointsMaterial({ size:3.6, map:dotTex, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+graphGroup.add(gpts);
+function stepGraph(dt){
+  gp.forEach((p, i) => {
+    const l = glinks[p.li];
+    const hidden = state.basin && S[l.a].basinKey !== state.basin;
+    if (hidden){ gpos.set([0, -999, 0], i * 3); return; }
+    p.t += p.sp * dt / 60; if (p.t > 1) p.t -= 1;
+    // flow graph: pulses move downstream (two-way on tidal links); basin graph is undirected, so both ways
+    const reverse = mode === "flow" ? (l.dir === -1 || (l.dir === 0 && p.odd)) : p.odd;
+    const t = reverse ? 1 - p.t : p.t;
+    const q = l.curve.getPointAt(t); gpos.set([q.x, q.y, q.z], i * 3);
+  });
+  ggeo.attributes.position.needsUpdate = true;
+}
+
+/* ============================================================ stations */
+const orbGeo = new THREE.SphereGeometry(1.25, 32, 16), beamGeo = new THREE.CylinderGeometry(.16, .16, 1, 12, 1, true);
+const ringGeo = new THREE.RingGeometry(2.1, 2.55, 48), pulseGeo = new THREE.RingGeometry(2.4, 2.9, 48);
+const hitGeo = new THREE.SphereGeometry(4.2, 12, 8), hitMat = new THREE.MeshBasicMaterial({ visible:false });
+const stations = S.map((st, s) => {
+  const g = new THREE.Group(), p = world(s); g.position.copy(p);
+  const orb = new THREE.Mesh(orbGeo, new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xffffff, emissiveIntensity:.85, roughness:.22, metalness:.1, transparent:true }));
+  orb.position.y = 9; orb.castShadow = true;
+  const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.45, depthWrite:false, blending:THREE.AdditiveBlending }));
+  beam.scale.y = 9; beam.position.y = 4.5;
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.8, side:THREE.DoubleSide, depthWrite:false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .3;
+  const pulse = new THREE.Mesh(pulseGeo, new THREE.MeshBasicMaterial({ color:0xf87171, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = .35;
+  const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = 8; hit.userData.s = s;
+  g.add(orb, beam, ring, pulse, hit); scene.add(g);
+  return { g, orb, beam, ring, pulse, hit, phase:Math.random() * 6.28, level:"healthy", fade:1 };
+});
+const hits = stations.map(o => o.hit);
+
+/* ============================================================ labels and tooltip */
+const labelBox = $("#labels");
+const labels = S.map(() => { const d = document.createElement("div"); d.className = "lab"; labelBox.appendChild(d); return d; });
+const tip = $("#tip"), v3 = new THREE.Vector3();
+const RANK = { critical:0, warning:1, watch:2, healthy:3, none:4 };
+function placeLabels(){
+  if (state.view !== "network") return;
+  const cand = [];
+  S.forEach((st, s) => {
+    const el = labels[s], show = ((state.labels && st.region === state.region) || s === state.station) && !(state.basin && st.basinKey !== state.basin);
+    if (!show){ el.style.opacity = 0; return; }
+    v3.copy(stations[s].g.position); v3.y += 12.5; const dist = v3.distanceTo(camera.position); v3.project(camera);
+    if (!(v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1)){ el.style.opacity = 0; return; }
+    cand.push({ s, x:(v3.x + 1) / 2 * innerWidth, y:(1 - v3.y) / 2 * innerHeight, dist, rank:s === state.station ? -1 : RANK[stations[s].level] });
+  });
+  cand.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+  const placed = [];
+  cand.forEach(c => {
+    const el = labels[c.s], w = c.s === state.station ? 200 : 62, h = c.s === state.station ? 28 : 22;
+    const box = [c.x - w / 2, c.y - h, c.x + w / 2, c.y];
+    const clash = placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+    el.style.opacity = clash ? 0 : 1; el.style.left = c.x + "px"; el.style.top = c.y + "px";
+    if (!clash) placed.push(box);
+  });
+}
+
+/* ============================================================ camera flights */
+let flight = null;
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+// a flight that starts while another is running keeps its speed (ease-out) instead of stalling to zero
+function flyTo(pos, look, dur = 1.4){
+  if (RI.reducedMotion){ camera.position.copy(pos); controls.target.copy(look); flight = null; return; }
+  const moving = !!flight;
+  flight = { t:0, dur:moving ? dur * .8 : dur, fn:moving ? easeOut : ease, p0:camera.position.clone(), p1:pos, l0:controls.target.clone(), l1:look };
+}
+function regionCenter(region){
+  const list = S.map((st, s) => s).filter(s => S[s].region === region && (!state.basin || S[s].basinKey === state.basin));
+  if (!list.length) return REGION_OFFSET[region].clone();
+  const c = new THREE.Vector3(); list.forEach(s => c.add(world(s))); return c.multiplyScalar(1 / list.length);
+}
+function regionView(region, dur = 1.2){
+  const c = state.basin ? regionCenter(region) : REGION_OFFSET[region].clone();
+  if (mode === "map") flyTo(c.clone().add(new THREE.Vector3(0, 300, .1)), c.clone(), dur);
+  else flyTo(c.clone().add(new THREE.Vector3(-20, 128, 158)), c.clone().add(new THREE.Vector3(0, 0, 6)), dur);
+}
+function stationView(s){
+  const p = stations[s].g.position.clone();
+  if (mode === "map"){ flyTo(p.clone().add(new THREE.Vector3(0, 150, .1)), p.clone(), .9); return; }
+  const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+  if (!isFinite(dir.x) || dir.lengthSq() < .1) dir.set(0, 0, 1);
+  flyTo(p.clone().addScaledVector(dir, 70).setY(52), p.clone().setY(4), .9);
+}
+function heroView(){ flyTo(new THREE.Vector3(-120, 105, 175), new THREE.Vector3(0, -4, 4), 2.6); }
+// shift the rendered picture sideways (fraction of the width), so the hero text and the river do not overlap
+let shift = 0, shiftTarget = 0;
+function applyShift(){
+  if (Math.abs(shift) < 1e-4){ camera.clearViewOffset(); return; }
+  camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, shift * 1.25 * innerHeight, innerWidth, innerHeight);
+}
+
+/* ============================================================ view modes */
+let mode = "terrain", terrainK = 1, terrainTarget = 1, dimK = 1, dimTarget = 1;
+function setMode(m){
+  mode = m; state.sceneMode = m;
+  graphGroup.visible = m === "graph" || m === "flow";
+  arrows.forEach(a => a.m.visible = m === "flow");
+  glinks.forEach(l => l.tube.material.opacity = m === "flow" ? Math.max(.35, l.base) : l.base);
+  terrainTarget = m === "map" ? .02 : 1;
+  dimTarget = m === "graph" || m === "flow" ? .32 : 1;
+  controls.enableRotate = m !== "map";
+  controls.maxPolarAngle = m === "map" ? .0001 : 1.32;
+  particles.visible = m !== "graph";
+  tiltH.enabled = tiltV.enabled = m !== "map";   // a top-down map should stay sharp edge to edge
+  if (m === "map"){ const c = controls.target.clone(); flyTo(c.clone().add(new THREE.Vector3(0, 300, .1)), c, 1.1); }
+  else if (camera.position.y > 250 && state.view === "network") regionView(state.region);
+  applyFade(); refresh();
+}
+function applyFade(){
+  S.forEach((st, s) => {
+    const f = state.basin && st.basinKey !== state.basin ? .12 : 1;
+    stations[s].fade = f;
+    pools[s].material.uniforms.uFade.value = f;
+  });
+  rivers.forEach(r => r.mesh.material.uniforms.uFade.value = state.basin && S[r.from].basinKey !== state.basin ? .25 : 1);
+  glinks.forEach(l => l.tube.visible = !(state.basin && S[l.a].basinKey !== state.basin));
+  arrows.forEach(a => a.m.visible = mode === "flow" && a.l.tube.visible);
+}
+
+/* ============================================================ colouring from model output */
+function refresh(){
+  const tgt = RI.target(), m = state.model;
+  const phs = S.map((st, s) => RI.pred(m, tgt, s) ?? RI.obsPH(tgt, s));
+  const cols = phs.map(phColor);
+  rivers.forEach(r => { r.mesh.material.uniforms.uA.value.copy(cols[r.from]); r.mesh.material.uniforms.uB.value.copy(cols[r.to]); });
+  pools.forEach((pm, s) => { pm.material.uniforms.uA.value.copy(cols[s]); pm.material.uniforms.uB.value.copy(cols[s]); });
+  stations.forEach((o, s) => {
+    const stt = RI.statusOf(s); o.level = stt.level;
+    const c = (mode === "graph" || mode === "flow") ? new THREE.Color(RI.basinColor(S[s].basinKey)).lerp(cols[s], .35) : cols[s];
+    o.orb.material.color.copy(c); o.orb.material.emissive.copy(c);
+    o.beam.material.color.copy(c); o.ring.material.color.copy(s === state.station ? new THREE.Color("#ffffff") : c);
+    o.pulse.material.color.set(stt.sev ? stt.sev.color : "#5f748a");
+    const lab = labels[s], p = phs[s];
+    lab.className = "lab" + (s === state.station ? " sel" : "");
+    lab.innerHTML = `<span class="sw" style="background:${RI.phHex(p)}"></span>${s === state.station ? RI.esc(S[s].name) + " · " : ""}<span class="num">${p == null ? "--" : p.toFixed(2)}</span>${stt.level === "warning" || stt.level === "critical" ? ` <span style="color:${stt.sev.color}">●</span>` : ""}`;
+  });
+}
+
+/* ============================================================ picking */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let hovered = -1, downAt = null;
+const interactive = () => state.view === "network" || state.view === "overview";
+canvas.addEventListener("pointermove", e => {
+  if (!interactive()) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(hits).find(h => stations[h.object.userData.s].fade > .5); hovered = hit ? hit.object.userData.s : -1;
+  canvas.style.cursor = hovered >= 0 ? "pointer" : "";
+  if (hovered >= 0){
+    const s = hovered, p = RI.pred(state.model, RI.target(), s), stt = RI.statusOf(s);
+    tip.innerHTML = `<b>${RI.esc(S[s].name)}</b><span>USGS ${S[s].site} · ${S[s].basinKey} basin</span><br>${RI.MODELS[state.model].short} forecast <b class="num" style="display:inline;color:${RI.phHex(p)}">${p == null ? "--" : p.toFixed(2)} pH</b><br><span style="color:${stt.sev ? stt.sev.color : "#8ea3b8"}">${stt.sev ? stt.sev.name : "No probability"}</span> <span>${stt.p != null ? "· " + Math.round(stt.p * 100) + " % abnormal-pH chance" : ""}</span>`;
+    tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + "px"; tip.style.top = (e.clientY + 14) + "px"; tip.style.opacity = 1;
+  } else tip.style.opacity = 0;
+});
+canvas.addEventListener("pointerleave", () => { tip.style.opacity = 0; hovered = -1; });
+canvas.addEventListener("pointerdown", e => downAt = [e.clientX, e.clientY]);
+canvas.addEventListener("pointerup", e => {
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5 && hovered >= 0){
+    RI.set({ station:hovered }, ["station"]); stationView(hovered); RI.emit("scenePick", hovered);
+  }
+  downAt = null;
+});
+controls.addEventListener("start", () => { if (flight) flight = null; });
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  sizeTilt(); applyShift();
+});
+
+/* ============================================================ loop */
+const clock = new THREE.Clock(); let active = true, raf = 0, playAcc = 0, shadowTick = 0;
+renderer.shadowMap.needsUpdate = true;
+function frame(){
+  raf = 0;
+  if (!active) return;
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  waterUniforms.uTime.value = t;
+  if (waterUniforms.uPulse.value >= 0){ waterUniforms.uPulse.value += dt * 140; if (waterUniforms.uPulse.value > 260) waterUniforms.uPulse.value = -1; }
+  if (Math.abs(shiftTarget - shift) > 1e-4){ shift += (shiftTarget - shift) * Math.min(1, dt * 3); if (Math.abs(shiftTarget - shift) < 1e-3) shift = shiftTarget; applyShift(); }
+  const tk = terrainK;
+  terrainK += (terrainTarget - terrainK) * Math.min(1, dt * 4); terrainGroup.scale.y = terrainK;
+  // shadows: every frame while the terrain flattens or rises, otherwise every 8th frame (the orbs' small bob and hover scale)
+  if (Math.abs(terrainK - tk) > 1e-4 || ++shadowTick % 8 === 0) renderer.shadowMap.needsUpdate = true;
+  terrains.forEach(tr => { tr.base.visible = terrainK > .5; tr.rimL.visible = terrainK > .5; });
+  dimK += (dimTarget - dimK) * Math.min(1, dt * 4);
+  waterUniforms.uDim.value = dimK;
+  terrains.forEach(tr => tr.mat.color.setScalar(.25 + .75 * dimK));
+  if (particles.visible) stepParticles(dt * 60);
+  if (graphGroup.visible) stepGraph(dt * 60);
+  stations.forEach((o, s) => {
+    o.orb.position.y = RI.reducedMotion ? 9 : 9 + Math.sin(t * 1.6 + o.phase) * .45; // particles and alarm pulses stay: they carry meaning
+    const sel = s === state.station && state.view === "network", hov = s === hovered;
+    o.orb.scale.setScalar((sel ? 1.45 : hov ? 1.25 : 1) * (o.fade < 1 ? .6 : 1));
+    o.orb.material.opacity = o.fade < 1 ? .25 : 1;
+    o.beam.material.opacity = (sel ? .8 : .38) * o.fade;
+    o.ring.material.opacity = .8 * o.fade;
+    o.ring.scale.setScalar(sel ? 1.35 + Math.sin(t * 3) * .08 : 1);
+    if ((o.level === "warning" || o.level === "critical") && o.fade === 1){
+      const k = (t * (o.level === "critical" ? .9 : .6) + o.phase) % 1; o.pulse.scale.setScalar(1 + k * 3.2); o.pulse.material.opacity = (1 - k) * (o.level === "critical" ? .9 : .6);
+    } else o.pulse.material.opacity = 0;
+  });
+  if (flight){
+    flight.t += dt / flight.dur; const k = flight.fn(Math.min(1, flight.t));
+    camera.position.lerpVectors(flight.p0, flight.p1, k); controls.target.lerpVectors(flight.l0, flight.l1, k);
+    if (flight.t >= 1) flight = null;
+  }
+  if (state.playing && state.view === "network"){ playAcc += dt; if (playAcc > .45){ playAcc = 0; const [lo, hi] = RI.originRange(); RI.set({ origin: state.origin >= hi ? lo : state.origin + 1 }, ["origin"]); } }
+  controls.update();
+  // keep the tilt-shift's sharp band on the point the camera looks at (works with the hero's view offset too)
+  v3.copy(controls.target).project(camera);
+  tiltH.uniforms.r.value = tiltV.uniforms.r.value = THREE.MathUtils.clamp((v3.y + 1) / 2, .2, .8);
+  composer.render(); placeLabels();
+  watchFrameRate(dt);
+  raf = requestAnimationFrame(frame);
+}
+// safety net for slow GPUs: if the first ~2 s of rendering average under 40 fps, drop to 1x pixel ratio once
+let fpsN = 0, fpsSum = 0, fpsDone = false;
+function watchFrameRate(dt){
+  if (fpsDone || document.hidden) return;
+  if (++fpsN <= 20) return;                          // skip warm-up frames (shader compiles, first shadow pass)
+  fpsSum += dt;
+  if (fpsN < 140) return;
+  fpsDone = true;
+  if (fpsSum / (fpsN - 20) > 1 / 40 && renderer.getPixelRatio() > 1){
+    renderer.setPixelRatio(1); composer.setPixelRatio(1); composer.setSize(innerWidth, innerHeight);
+  }
+}
+function setActive(on){
+  active = on; document.body.classList.toggle("scene-off", !on);
+  if (on && !raf){ clock.getDelta(); raf = requestAnimationFrame(frame); }
+}
+
+RI.scene = {
+  setActive, setMode, refresh, stationView, regionView, heroView,
+  setBasin(){ applyFade(); refresh(); if (state.basin){ const s0 = S.findIndex(s => s.basinKey === state.basin); if (s0 >= 0 && S[s0].region !== state.region) RI.set({ station:s0 }); regionView(S[s0 >= 0 ? s0 : 0].region); } },
+  autoRotate(on){ controls.autoRotate = on && !RI.reducedMotion; },
+  setZoom(on){ controls.enableZoom = on; },
+  setShift(f){ shiftTarget = innerWidth > 1100 ? f : 0; },
+  pulseAt(s){ waterUniforms.uPulseC.value.copy(stations[s].g.position); waterUniforms.uPulse.value = 0; },
+  get mode(){ return mode; },
+};
+RI.on("change", why => { if (why.includes("origin") || why.includes("model") || why.includes("station") || why.includes("mode") || why.includes("h")) refresh(); });
+refresh();
+frame();
+RI.emit("sceneReady");
+</script>
+</body>
+</html>
