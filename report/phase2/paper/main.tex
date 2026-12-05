@@ -384,7 +384,7 @@ We showed that the accuracy reported on the UCI river-pH benchmark comes from sa
 \section*{Data and Code Availability}
 \textbf{Data.} The UCI Water Quality Prediction dataset~\cite{uci733} is available under the CC~BY~4.0 license, and the USGS daily water-quality and discharge records~\cite{usgs2026water} are U.S. Government data in the public domain. Our repository contains the scripts that download the USGS records and convert them to the benchmark's scale, the station table, and every model prediction behind the tables.
 
-\textbf{Code.} All code is in our repository~\cite{ourrepo2}: \texttt{python -m src.phase2.<step>} runs the CPU experiments, seven Kaggle notebooks train the GPU models, and \texttt{src.phase2.make\_paper} rebuilds every table and figure from the result files. Seeds and settings are fixed in configuration files.
+\textbf{Code.} All code is in our repository~\cite{ourrepo2}: one script per experiment in \texttt{src/phase2}, seven Kaggle notebooks for the GPU models, and \texttt{make\_paper.py}, which rebuilds every table and figure from the result files. Seeds and settings are fixed in configuration files.
 
 \section*{Acknowledgment}
 We thank our instructors, Mr.\ Ahmed Raza and Ms.\ Kanza Hamid, for their guidance in AI 3002 Machine Learning, the U.S. Geological Survey for the open water-quality records~\cite{usgs2026water}, and Kaggle for the free GPU time used to train the deep models.
