@@ -174,7 +174,7 @@ python -m src.phase2.external --export-history  # data/processed/usgs_2010_2026.
 python -m src.phase2.collect          # Tables III-IV (all models on identical test rows, DM tests)
 python -m src.phase2.uncertainty_gwn  # intervals on Graph WaveNet
 python -m src.phase2.warning          # abnormal-pH warnings, Table VII and Fig. 3
-python -m src.phase2.external --merge # GWN on 2018-2026, Table IX and Fig. 4
+python -m src.phase2.external --merge # GWN on 2018-2026 (Table IX)
 python -m src.phase2.analysis         # leave-one-station-out, missing readings, basins, sensors (Tables X-XI)
 python -m src.phase2.oxygen           # dissolved oxygen as the target (Table XII)
 python -m src.phase2.hydro            # river discharge (Table V)
@@ -182,7 +182,7 @@ python -m src.phase2.conformal_plus   # NexCP-LW and QT-LW rows of Table VI, EPA
 python -m src.phase2.new_models       # DM tests for the newer deep models
 
 # 6. Paper tables and figures
-python -m src.phase2.make_paper       # report/phase2/paper/tables + figures, report/phase2/phase2_overleaf.zip
+python -m src.phase2.make_paper       # paper tables, Fig. 4, report/phase2/phase2_overleaf.zip
 ```
 
 Steps 2-6 only need the committed files and the USGS downloads from step 1, so you can rerun any of them without the GPU. To compile the paper, upload `report/phase2/phase2_overleaf.zip` to Overleaf and compile with pdfLaTeX + BibTeX. Every number in the paper's tables is read from `results/phase2/tables/*.csv` by `make_paper.py`.

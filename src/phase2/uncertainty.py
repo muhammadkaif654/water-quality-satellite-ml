@@ -22,12 +22,14 @@ the station's normal training range), worst-station coverage, worst 30-day rolli
 Also saved per test row: p_event, the probability of an abnormal-pH day from the online conformal
 predictive distribution (used by src/phase2/warning.py).
 
-Run:  python -m src.phase2.uncertainty
+Run:  python -m src.phase2.uncertainty            (python -m src.phase2.uncertainty --figure: redraw Fig. 2 only)
 Out:  results/phase2/tables/D_conformal.csv, D_conformal_gamma.csv, D_conformal_by_station.csv
       results/phase2/predictions/D_intervals_<task>.csv.gz
       results/phase2/figures/D_conformal_coverage_width.png, D_rolling_coverage.png, D_example_station.png
 """
 from __future__ import annotations
+
+import sys
 
 import matplotlib
 matplotlib.use("Agg")
@@ -277,6 +279,25 @@ def run_task(cube, task: str, p2: dict, alpha: float, window: int, gammas: list[
     return out, pd.DataFrame(rows_m).assign(point_MAE=point_mae), pd.DataFrame(rows_s), pd.DataFrame(gamma_rows)
 
 
+def rolling_coverage_figure(df: pd.DataFrame, alpha: float, figdir):
+    """Paper Fig. 2: 30-day rolling coverage of 1-day intervals. Drawn at the printed size (one IEEE column,
+    3.5 in), so the text prints at 7-8 pt."""
+    fig, ax = plt.subplots(figsize=(3.5, 1.55))
+    for m in ["Split", "CQR", "LW", "ACI-LW"]:
+        cov = ((df["y"] >= df[f"{m}_lo"]) & (df["y"] <= df[f"{m}_hi"])).groupby(df["target_day"]).mean()
+        ax.plot(cov.index, cov.rolling(30).mean(), color=COLORS[m], lw=1.0, label=m)
+    ax.axhline(1 - alpha, color="#444", ls="--", lw=0.6)
+    ax.set_xlabel("test day (dataset day index)", fontsize=7.5)
+    ax.set_ylabel("30-day coverage", fontsize=7.5)
+    ax.tick_params(labelsize=7, length=2.5)
+    ax.legend(fontsize=7, frameon=False, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 0.98),
+              handlelength=1.5, columnspacing=1.2, borderaxespad=0)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout(pad=0.3)
+    fig.savefig(figdir / "D_rolling_coverage.png", dpi=400)
+    plt.close(fig)
+
+
 def plots(summary: pd.DataFrame, intervals: dict, alpha: float, figdir):
     # 1) coverage vs width per task
     tasks = list(TASKS)
@@ -303,20 +324,7 @@ def plots(summary: pd.DataFrame, intervals: dict, alpha: float, figdir):
     plt.close(fig)
 
     # 2) rolling 30-day coverage over the test period, 1 day ahead
-    df = intervals["B_h1"]
-    fig, ax = plt.subplots(figsize=(9, 3.2))
-    for m in ["Split", "CQR", "LW", "ACI-LW"]:
-        cov = ((df["y"] >= df[f"{m}_lo"]) & (df["y"] <= df[f"{m}_hi"])).groupby(df["target_day"]).mean()
-        ax.plot(cov.index, cov.rolling(30).mean(), color=COLORS[m], lw=1.6, label=m)
-    ax.axhline(1 - alpha, color="#444", ls="--", lw=0.8)
-    ax.set_xlabel("test day (dataset day index)")
-    ax.set_ylabel("30-day rolling coverage")
-    ax.set_title("1-day-ahead forecast: coverage over time", fontsize=10, loc="left")
-    ax.legend(fontsize=8, frameon=False, ncol=4)
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(figdir / "D_rolling_coverage.png", dpi=200)
-    plt.close(fig)
+    rolling_coverage_figure(intervals["B_h1"], alpha, figdir)
 
     # 3) example station with the most abnormal days
     s = df.groupby("station")["event"].sum().idxmax()
@@ -344,6 +352,10 @@ def main():
     out = ROOT / p2["paths"]["out"]
     for d in ("tables", "predictions", "figures"):
         (out / d).mkdir(parents=True, exist_ok=True)
+    if "--figure" in sys.argv:   # redraw the paper's Fig. 2 from the saved intervals, without refitting
+        iv = pd.read_csv(out / "predictions" / "D_intervals_B_h1.csv.gz")
+        rolling_coverage_figure(iv, cp["alpha"], out / "figures")
+        return
     cube = load_cube(str(ROOT / p2["paths"]["dataset"]))
     summ, per_st, gam, intervals = [], [], [], {}
     for task in TASKS:

@@ -348,7 +348,8 @@ def external_figure():
     f6 = pd.read_csv(TAB / "F6_more_history_by_year.csv")
     cy = pd.read_csv(TAB / "E_conformal_by_year.csv")
     f1 = pd.read_csv(TAB / "F1_gwn_external_conformal.csv")
-    fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.2))
+    # drawn at the printed size (IEEE text width, 7.16 in), so the text prints at 7-8 pt
+    fig, ax = plt.subplots(1, 3, figsize=(7.16, 2.3))
     series = [("LightGBM, trained 2016–17", lambda t: y[(y.task == t) & (y.model == "LightGBM (lags)")]
                .set_index("year").skill_pct, "#C9A227", "--"),
               ("LightGBM, trained 2010–17", lambda t: f6[f6.task == t].set_index("year")["skill 2010-2017"],
@@ -360,26 +361,29 @@ def external_figure():
     for k, (task, title) in enumerate([("B_h1", "(a) 1 day ahead"), ("B_h7", "(b) 7 days ahead")]):
         for lab, fn, col, ls in series:
             s = fn(task)
-            ax[k].plot(s.index, s.values, ls=ls, marker="o", ms=3, color=col, label=lab)
-        ax[k].axhline(0, color="#555", lw=0.7)
-        ax[k].set_title(title, fontsize=9, loc="left")
-        ax[k].set_ylabel("skill vs persistence (%)", fontsize=8)
+            ax[k].plot(s.index, s.values, ls=ls, marker="o", ms=2.2, lw=1.0, color=col, label=lab)
+        ax[k].axhline(0, color="#555", lw=0.5)
+        ax[k].set_title(title, fontsize=8, loc="left")
+        ax[k].set_ylabel("skill vs persistence (%)", fontsize=7.5)
     h, lab = ax[0].get_legend_handles_labels()
     for name, df, col in [("Split, LightGBM", cy, "#C9A227"), ("ACI-LW, LightGBM", cy, "#7F7F7F"),
                           ("ACI-LW, GWN", f1, "#1F3A5F")]:
         meth = name.split(",")[0]
         g = df[(df.task == "B_h1") & (df.method == meth) & (df.year != "all")]
-        ax[2].plot(g.year.astype(int), g.coverage, marker="o", ms=3, color=col, label=name,
+        ax[2].plot(g.year.astype(int), g.coverage, marker="o", ms=2.2, lw=1.0, color=col, label=name,
                    ls="--" if meth == "Split" else "-")
-    ax[2].axhline(0.9, color="#555", lw=0.7, ls=":")
-    ax[2].set_title("(c) 90 % interval coverage, 1 day", fontsize=9, loc="left")
-    ax[2].legend(fontsize=6.5, frameon=False, loc="center right", handlelength=3.5)
+    ax[2].axhline(0.9, color="#555", lw=0.5, ls=":")
+    ax[2].set_title("(c) 90 % interval coverage, 1 day", fontsize=8, loc="left")
+    ax[2].legend(fontsize=6.8, frameon=False, loc="lower left", bbox_to_anchor=(0.0, 0.40), handlelength=2.2,
+                 borderaxespad=0.2)
     for a in ax:
-        a.tick_params(labelsize=7)
+        a.tick_params(labelsize=7, length=2.5)
+        a.set_xticks(range(2018, 2027, 2))
         a.spines[["top", "right"]].set_visible(False)
-    fig.legend(h, lab, loc="lower center", ncol=4, fontsize=7, frameon=False, handlelength=3.5)
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
-    fig.savefig(OUT_F / "external_years.png", dpi=250)
+    fig.legend(h, lab, loc="lower center", ncol=4, fontsize=6.8, frameon=False, handlelength=2.2,
+               columnspacing=1.2, borderaxespad=0.1)
+    fig.tight_layout(rect=(0, 0.08, 1, 1), pad=0.3)
+    fig.savefig(OUT_F / "external_years.png", dpi=400)
     plt.close(fig)
 
 
