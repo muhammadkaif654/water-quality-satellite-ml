@@ -18,8 +18,11 @@
     el.innerHTML = `
       <div class="vmodes"><div id="nModes"></div><div class="basins" id="nBasins"></div></div>
       <div class="modeinfo card glass" id="nModeInfo"></div>
+      <div class="mapctl card glass" id="nCtl" role="toolbar" aria-label="Map controls"><button data-a="in" title="Zoom in (+)" aria-label="Zoom in (+)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button data-a="out" title="Zoom out (−)" aria-label="Zoom out (−)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button data-a="reset" title="Show the whole region (R)" aria-label="Show the whole region (R)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><span class="sep"></span><button data-a="labels" title="Station labels on/off (L)" aria-label="Station labels on/off (L)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button><button data-a="focus" title="Focus on the map: hide the side panels (F)" aria-label="Focus on the map: hide the side panels (F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+      <button class="ptab" id="tabL" data-p="L"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>Forecast input</button>
+      <button class="ptab" id="tabR" data-p="R">Station intelligence<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
       <aside class="npanel card glass" id="nLeft">
-        <h3><span class="dotc"></span>Forecast input</h3>
+        <h3><span class="dotc"></span>Forecast input<button class="phide" data-p="L" title="Hide this panel" aria-label="Hide this panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button></h3>
         <div class="cs" style="margin:3px 0 0">Choose a station, a day and a model, or click a glowing station on the map.</div>
         <div class="field"><div class="lbl">Station</div><div id="nPick"></div></div>
         <div class="field"><div class="lbl">Region</div><div id="nRegion" class="full"></div></div>
@@ -33,7 +36,7 @@
         <button class="btn p" id="nRun" style="width:100%;justify-content:center;margin-top:4px">Run forecast at this station</button>
       </aside>
       <aside class="npanel card glass" id="nRight">
-        <h3><span class="dotc"></span>Station intelligence</h3>
+        <h3><span class="dotc"></span>Station intelligence<button class="phide" data-p="R" title="Hide this panel" aria-label="Hide this panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button></h3>
         <p style="margin:8px 0 0;font:600 15px var(--display)" id="nName"></p>
         <p class="cs" style="margin:2px 0 0" id="nMeta"></p>
         <div class="phhero"><div class="drop" id="nDrop"><span>pH</span></div>
@@ -82,7 +85,31 @@
       if (!list.length) return; const i = list.indexOf(state.station); const s = list[(i + 1) % list.length];
       RI.set({ station: s }, ["station"]); RI.scene && RI.scene.stationView(s);
     });
+    // map controls and panel visibility
+    const act = {
+      in: () => RI.scene && RI.scene.zoom(.7), out: () => RI.scene && RI.scene.zoom(1.4), reset: () => RI.scene && RI.scene.resetView(),
+      labels: () => { state.labels = !state.labels; syncCtl(); },
+      focus: () => { const f = !(hidden.L && hidden.R); hidden.L = hidden.R = f; syncPanels(); },
+    };
+    $$("#nCtl button", el).forEach(b => b.onclick = () => act[b.dataset.a]());
+    $$(".phide, .ptab", el).forEach(b => b.onclick = () => { hidden[b.dataset.p] = !hidden[b.dataset.p]; syncPanels(); });
+    addEventListener("keydown", e => {
+      if (state.view !== "network" || e.ctrlKey || e.metaKey || e.altKey || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) || document.querySelector(".overlay.show")) return;
+      const k = { "+": "in", "=": "in", "-": "out", "_": "out", r: "reset", l: "labels", f: "focus" }[e.key.toLowerCase()];
+      if (k) { e.preventDefault(); act[k](); }
+      else if (e.key === "Escape" && (hidden.L || hidden.R)) { hidden.L = hidden.R = false; syncPanels(); }
+    });
+    syncPanels();
     render();
+  }
+  const hidden = { L: false, R: false };
+  function syncPanels() {
+    el.classList.toggle("hideL", hidden.L); el.classList.toggle("hideR", hidden.R);
+    syncCtl();
+  }
+  function syncCtl() {
+    $('#nCtl [data-a="labels"]', el).classList.toggle("on", state.labels);
+    $('#nCtl [data-a="focus"]', el).classList.toggle("on", hidden.L && hidden.R);
   }
 
   function show(prev) {

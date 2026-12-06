@@ -71,10 +71,86 @@
     $$(".ntf", np).forEach(el => el.onclick = () => { RI.set({ station: +el.dataset.s }, ["station"]); np.classList.remove("show"); show("warnings"); });
   }
 
+  /* ---------- command palette (Ctrl+K) ---------- */
+  const TITLES = { overview: "Overview", network: "River Network", forecast: "Forecasting", models: "Model Laboratory", uncertainty: "Uncertainty",
+    warnings: "Early Warnings", soft: "Soft Sensor", external: "External Validation", research: "Research & Methods" };
+  const navIcon = v => { const i = document.querySelector(`.nav-i[data-view="${v}"] svg`); return i ? i.outerHTML : ""; };
+  const ICO = {
+    st: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg>',
+    act: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  };
+  function netMode(m) { return () => { show("network"); setTimeout(() => { const b = document.querySelector(`#nModes button[data-v="${m}"]`); b && b.click(); }, 30); }; }
+  function items() {
+    const L = [];
+    ORDER.forEach(v => L.push({ g: "Pages", t: TITLES[v], d: RI.views[v] ? RI.views[v].crumb : "", ic: navIcon(v), run: () => show(v) }));
+    S.forEach((st, s) => L.push({ g: "Stations", t: st.name, d: `USGS ${st.site} · ${st.basinKey} basin`, ic: ICO.st, dot: RI.basinColor(st.basinKey),
+      sev: RI.statusOf(s), run: () => { RI.set({ station: s }, ["station"]); show("network"); RI.scene && setTimeout(() => RI.scene.stationView(s), 40); } }));
+    Object.entries(RI.BASINS).forEach(([b, x]) => L.push({ g: "Basins", t: `${b} basin`, d: `Show only this basin · ${x.note}`, ic: ICO.st, dot: x.color,
+      run: () => { const patch = { basin: b }; if (S[state.station].basinKey !== b) patch.station = S.findIndex(q => q.basinKey === b); RI.set(patch, ["basin", "station"]); RI.scene && RI.scene.setBasin(); } }));
+    L.push({ g: "Basins", t: "All four basins", d: "Clear the basin filter", ic: ICO.st, run: () => { RI.set({ basin: null }, ["basin"]); RI.scene && RI.scene.setBasin(); } });
+    [["terrain", "3D terrain view"], ["map", "2D map view"], ["graph", "Basin graph view"], ["flow", "Flow network view"]].forEach(([m, t]) =>
+      L.push({ g: "Actions", t, d: "River Network map mode", ic: ICO.act, run: netMode(m) }));
+    [1, 3, 7].forEach(h => L.push({ g: "Actions", t: `Forecast ${h} day${h > 1 ? "s" : ""} ahead`, d: "Set the forecast horizon", ic: ICO.act, run: () => RI.set({ h, mode: "forecast" }, ["h", "mode"]) }));
+    L.push({ g: "Actions", t: "Soft sensor (no pH probe)", d: "Estimate today's pH from the other sensors", ic: ICO.act, run: () => RI.set({ mode: "soft" }, ["mode"]) });
+    L.push({ g: "Actions", t: state.playing ? "Pause the replay" : "Play the replay", d: "Step through the 2017 test period day by day", ic: ICO.act, run: () => { show("network"); RI.set({ playing: !state.playing }, ["playing"]); } });
+    L.push({ g: "Actions", t: "Keyboard shortcuts", d: "Every shortcut in one list", ic: ICO.act, run: () => openHelp() });
+    return L;
+  }
+  const cmd = $("#cmdk"), cin = $("#cmdIn"), cres = $("#cmdRes");
+  let list = [], act = 0, lastFocus = null;
+  function score(it, q) {
+    if (!q) return it.g === "Stations" ? 0 : 1;          // empty query: pages and actions first
+    const t = it.t.toLowerCase(), d = (it.d || "").toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    if (!words.every(w => t.includes(w) || d.includes(w))) return -1;
+    return (t.startsWith(q) ? 4 : 0) + (t.includes(q) ? 2 : 0) + words.filter(w => t.includes(w)).length * .5;
+  }
+  function renderCmd() {
+    const q = cin.value.trim().toLowerCase();
+    list = items().map(it => ({ it, sc: score(it, q) })).filter(x => x.sc >= (q ? 0 : 1) || (q && x.sc >= 0)).sort((a, b) => b.sc - a.sc).slice(0, q ? 40 : 30).map(x => x.it);
+    const order = ["Pages", "Stations", "Basins", "Actions"]; list.sort((a, b) => order.indexOf(a.g) - order.indexOf(b.g));
+    act = Math.min(act, Math.max(0, list.length - 1));
+    let g = "", h = "";
+    list.forEach((it, i) => {
+      if (it.g !== g) { g = it.g; h += `<div class="cg">${g}</div>`; }
+      const sev = it.sev && it.sev.sev && it.sev.level !== "healthy" ? `<span class="csev" style="color:${it.sev.sev.color}">${RI.sevIcon(it.sev.level, 12)}${it.sev.sev.name}</span>` : "";
+      h += `<div class="ci${i === act ? " on" : ""}" role="option" aria-selected="${i === act}" data-i="${i}"><span class="cic"${it.dot ? ` style="color:${it.dot}"` : ""}>${it.ic}</span>
+        <span class="ct">${RI.esc(it.t)}<small>${RI.esc(it.d || "")}</small></span>${sev}<span class="cret">↵</span></div>`;
+    });
+    cres.innerHTML = h || `<div class="cempty">Nothing matches “${RI.esc(cin.value)}”. Try a station name, a USGS number or a page.</div>`;
+    const on = cres.querySelector(".ci.on"); on && on.scrollIntoView({ block: "nearest" });
+  }
+  function openCmd() { closeHelp(); lastFocus = document.activeElement; cmd.classList.add("show"); cin.value = ""; act = 0; renderCmd(); cin.focus(); }
+  function closeCmd() { if (!cmd.classList.contains("show")) return; cmd.classList.remove("show"); lastFocus && lastFocus.focus && lastFocus.focus(); }
+  function runCmd(i) { const it = list[i]; if (!it) return; closeCmd(); it.run(); }
+  cin.addEventListener("input", () => { act = 0; renderCmd(); });
+  cin.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); act = (act + 1) % Math.max(1, list.length); renderCmd(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); act = (act - 1 + list.length) % Math.max(1, list.length); renderCmd(); }
+    else if (e.key === "Enter") { e.preventDefault(); runCmd(act); }
+    else if (e.key === "Escape") { e.preventDefault(); closeCmd(); }
+  });
+  cres.addEventListener("click", e => { const r = e.target.closest(".ci"); if (r) runCmd(+r.dataset.i); });
+  cres.addEventListener("mousemove", e => { const r = e.target.closest(".ci"); if (r && +r.dataset.i !== act) { act = +r.dataset.i; cres.querySelectorAll(".ci").forEach(x => x.classList.toggle("on", +x.dataset.i === act)); } });
+  cmd.addEventListener("mousedown", e => { if (e.target === cmd) closeCmd(); });
+  $("#btnCmd").onclick = openCmd;
+  const help = $("#help");
+  function openHelp() { closeCmd(); help.classList.add("show"); }
+  function closeHelp() { help.classList.remove("show"); }
+  help.addEventListener("mousedown", e => { if (e.target === help || e.target.closest("[data-close]")) closeHelp(); });
+  addEventListener("keydown", e => {
+    const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); cmd.classList.contains("show") ? closeCmd() : openCmd(); return; }
+    if (typing) return;
+    if (e.key === "/") { e.preventDefault(); openCmd(); }
+    else if (e.key === "?") { e.preventDefault(); help.classList.contains("show") ? closeHelp() : openHelp(); }
+    else if (e.key === "Escape") closeHelp();
+  }, true);
+
   /* ---------- keyboard ---------- */
   addEventListener("keydown", e => {
     if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
     if (state.view !== "network" && state.view !== "forecast") return;
+    if (document.querySelector(".overlay.show")) return;
     if (e.key === "ArrowRight") RI.set({ origin: state.origin + 1 }, ["origin"]);
     else if (e.key === "ArrowLeft") RI.set({ origin: state.origin - 1 }, ["origin"]);
     else if (e.key === " " && state.view === "network") { e.preventDefault(); RI.set({ playing: !state.playing }, ["playing"]); }

@@ -85,7 +85,7 @@
   /* ---------------------------------------------------------------- colours */
   // Diverging pH scale: acidic (rose) <- calm water teal around neutral pH 7-7.5 -> alkaline (blue, then indigo).
   // Normal rivers read as water in the team palette; unusual pH stands out at either end.
-  const STOPS = [[6.0, "#f0508c"], [6.5, "#c98aa4"], [7.0, "#5fbfb2"], [7.5, "#4fb8c4"], [8.0, "#3f9be6"], [8.5, "#3d7ff0"], [9.0, "#5a62e8"]];
+  const STOPS = [[6.0, "#f0508c"], [6.5, "#c98aa4"], [7.0, "#3fae9f"], [7.5, "#3aa5b8"], [8.0, "#3f9be6"], [8.5, "#3d7ff0"], [9.0, "#5a62e8"]];
   const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const rgb2hex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
   function phHex(ph) {

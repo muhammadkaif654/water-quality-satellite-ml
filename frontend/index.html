@@ -54,6 +54,8 @@
   <span class="chip hide-md" title="Model outputs are replayed from the 2017 test period; this is not a live feed"><span class="dot"></span>Replay · <b>2017 test period</b></span>
   <span class="chip hide-md" id="dataChip" title="Date the dashboard data were exported from the result files"></span>
   <div class="top-sp"></div>
+  <button class="cmdbtn" id="btnCmd" title="Search stations, pages and actions (Ctrl+K)" aria-label="Search (Ctrl+K)">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
   <label class="ctl hide-sm">Basin
     <select id="basinSel" aria-label="Selected river basin"><option value="">All 4 basins</option></select></label>
   <label class="ctl hide-sm">Forecast made on
@@ -66,6 +68,36 @@
 </header>
 <div id="notif" class="card glass" role="dialog" aria-label="Notifications"></div>
 <div id="scrim"></div>
+<div id="cmdk" class="overlay" role="dialog" aria-modal="true" aria-label="Search">
+  <div class="cbox card glass">
+    <div class="cin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="cmdIn" placeholder="Search stations, pages, basins or actions…" autocomplete="off" spellcheck="false" role="combobox" aria-controls="cmdRes" aria-expanded="true"><kbd>Esc</kbd></div>
+    <div class="cres" id="cmdRes" role="listbox"></div>
+    <div class="cfoot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>?</kbd> all shortcuts</span></div>
+  </div>
+</div>
+<div id="help" class="overlay" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <div class="cbox card glass hbox">
+    <h4>Keyboard shortcuts <button class="expand" style="position:static;margin-left:auto" data-close aria-label="Close">×</button></h4>
+    <div class="hgrid">
+      <div class="hh">Everywhere</div>
+      <div><kbd>Ctrl</kbd><kbd>K</kbd> or <kbd>/</kbd></div><span>Search stations, pages and actions</span>
+      <div><kbd>?</kbd></div><span>This list</span>
+      <div><kbd>Esc</kbd></div><span>Close a dialog or an enlarged chart</span>
+      <div class="hh">River Network and Forecasting</div>
+      <div><kbd>←</kbd><kbd>→</kbd></div><span>Previous / next day</span>
+      <div><kbd>Space</kbd></div><span>Play or pause the replay (River Network)</span>
+      <div class="hh">River Network map</div>
+      <div><kbd>+</kbd><kbd>−</kbd></div><span>Zoom in / out</span>
+      <div><kbd>R</kbd></div><span>Show the whole region</span>
+      <div><kbd>L</kbd></div><span>Station labels on or off</span>
+      <div><kbd>F</kbd></div><span>Focus mode: hide the side panels</span>
+      <div class="hh">Mouse</div>
+      <div>Drag · wheel</div><span>Rotate · zoom the 3D map (right-drag pans)</span>
+      <div>Click a station</div><span>Open its forecast</span>
+    </div>
+  </div>
+</div>
 
 <!-- ============================================================ views (filled by js/views/*.js) -->
 <main>
@@ -206,42 +238,64 @@ const width = s => S[s].area == null ? 7.5 : 2.2 + 1.15 * Math.log1p(S[s].area);
 const waterUniforms = { uTime:{value:0}, uPulseC:{value:new THREE.Vector3()}, uPulse:{value:-1}, uDim:{value:1} };
 const waterVS = `attribute float aT; varying vec2 vUv; varying float vT; varying vec3 vW;
   void main(){ vUv = uv; vT = aT; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
-const waterFS = `uniform float uTime, uPulse, uDim, uFade; uniform vec3 uPulseC, uA, uB; uniform float uFlow;
+// Real-looking water that still carries the pH colour: deep channel vs shallow banks, wind ripples that drift
+// downstream, a sky reflection that grows at grazing angles (Fresnel), sun glints, and foam where water meets the bank.
+const waterFS = `uniform float uTime, uPulse, uDim, uFade, uFlow, uFoam; uniform vec3 uPulseC, uA, uB, uSun;
   varying vec2 vUv; varying float vT; varying vec3 vW;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float n(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
     return mix(mix(h(i), h(i+vec2(1,0)), u.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), u.x), u.y); }
+  float ripples(vec2 p){ return n(p*1.7 + vec2(-uTime*.55*uFlow, uTime*.05))*.55 + n(p*4.1 + vec2(-uTime*.9*uFlow, -uTime*.12))*.3 + n(p*9.3 - vec2(uTime*1.3*uFlow, 0.))*.15; }
   void main(){
     vec3 c = mix(uA, uB, smoothstep(0., 1., vT));
-    vec2 q = vec2(vUv.x*.55 - uTime*.42*uFlow, vUv.y*2.2);
-    float k = n(q*2.6)*.6 + n(q*6.3 + vec2(-uTime*.6*uFlow, 0.))*.4;
-    float streak = smoothstep(.58, .93, k);
-    float edge = smoothstep(0., .2, vUv.y) * smoothstep(1., .8, vUv.y);
-    vec3 col = mix(c*.12, c*.58, .3 + .7*edge);
-    col += streak*.22*mix(c, vec3(.85, .97, 1.), .55);
-    col += (1. - edge)*.12*vec3(.7, .92, 1.);
+    float across = uFoam > .5 ? vUv.y : .5;
+    float depth = sin(3.14159*clamp(across, 0., 1.));                 // 0 at the banks, 1 mid-channel
+    vec2 q = vec2(vUv.x*.5, vUv.y*1.6);
+    if (uFoam < .5) q = vW.xz*.08;
+    float e = .04, r0 = ripples(q), rx = ripples(q + vec2(e, 0.)), ry = ripples(q + vec2(0., e));
+    vec3 N = normalize(vec3((r0 - rx)*2.2, 1., (r0 - ry)*2.2));
+    vec3 V = normalize(cameraPosition - vW);
+    vec3 deep = mix(c, vec3(.01,.07,.08), .5)*.42, shallow = mix(c, vec3(.25,.36,.3), .3)*.6;
+    vec3 col = mix(shallow, deep, smoothstep(.15, .9, depth));
+    float fres = pow(1. - max(dot(N, V), 0.), 4.);
+    col = mix(col, vec3(.32,.55,.56), .04 + .4*fres);
+    float spec = pow(max(dot(reflect(-uSun, N), V), 0.), 90.);
+    col += vec3(1., .93, .8)*spec*1.3;
+    float bank = 1. - smoothstep(.0, .13, min(vUv.y, 1. - vUv.y));
+    float foam = uFoam*bank*smoothstep(.45, .8, n(vec2(vUv.x*2.4 - uTime*.8*uFlow, vUv.y*12.)));
+    col = mix(col, vec3(.8,.92,.88), foam*.35);
     float d = distance(vW.xz, uPulseC.xz);
     float ring = uPulse < 0. ? 0. : exp(-pow((d - uPulse)*.22, 2.)) * (1. - clamp(uPulse/260., 0., 1.));
     col += ring*vec3(.55, 1., .98)*1.4;
     float f = uDim * uFade;
-    gl_FragColor = vec4(col * f, .93 * mix(.35, 1., f));
+    float edgeA = uFoam > .5 ? smoothstep(0., .07, vUv.y)*smoothstep(1., .93, vUv.y) : 1.;
+    gl_FragColor = vec4(col * f, .95 * edgeA * mix(.35, 1., f));
   }`;
-function waterMat(a, b, flow = 1){
+const SUN_W = new THREE.Vector3(-200, 165, 140).normalize();
+function waterMat(a, b, flow = 1, foam = 1){
   return new THREE.ShaderMaterial({ vertexShader:waterVS, fragmentShader:waterFS, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    uniforms:{ ...waterUniforms, uA:{value:a.clone()}, uB:{value:b.clone()}, uFlow:{value:flow}, uFade:{value:1} } });
+    uniforms:{ ...waterUniforms, uA:{value:a.clone()}, uB:{value:b.clone()}, uFlow:{value:flow}, uFade:{value:1}, uFoam:{value:foam}, uSun:{value:SUN_W} } });
 }
-function riverCurve(a, b, seed){
-  const A = world(a), B = world(b), d = B.clone().sub(A), L = d.length(), perp = new THREE.Vector3(-d.z, 0, d.x).normalize();
-  const r = rand(seed), pts = [A];
-  for (const f of [.3, .62]) pts.push(A.clone().addScaledVector(d, f).addScaledVector(perp, (r() - .5) * L * .32));
-  pts.push(B);
+// Natural river courses: a few overlapping bends (long sweeps, medium meanders, small wiggles) that fade to
+// zero at both stations, so every reach still starts and ends exactly at its gauges. Display only.
+function meander(A, B, seed, amp = .17){
+  const d = B.clone().sub(A), L = d.length(), perp = new THREE.Vector3(-d.z, 0, d.x).normalize(), r = rand(seed);
+  const waves = [[1 + Math.floor(r() * 2), 1], [3 + Math.floor(r() * 3), .42], [8 + Math.floor(r() * 5), .14]]
+    .map(([k, w]) => [k, w * (r() < .5 ? -1 : 1), r() * 6.283]);
+  const A0 = Math.min(L * amp, 26), n = Math.max(10, Math.round(L / 3)), pts = [];
+  for (let i = 0; i <= n; i++){
+    const t = i / n, env = Math.pow(Math.sin(Math.PI * t), .8);
+    let o = 0; waves.forEach(([k, w, ph]) => o += w * Math.sin(k * Math.PI * t + ph));
+    pts.push(A.clone().addScaledVector(d, t).addScaledVector(perp, o * env * A0 / 1.5));
+  }
   return new THREE.CatmullRomCurve3(pts, false, "centripetal");
 }
+const riverCurve = (a, b, seed) => meander(world(a), world(b), seed);
 function ribbon(curve, w0, w1, segs = 64){
   const pos = [], uv = [], at = [], idx = [], L = curve.getLength(), wm = (w0 + w1) / 2;
   for (let i = 0; i <= segs; i++){
     const t = i / segs, p = curve.getPointAt(t), tg = curve.getTangentAt(t), n = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
-    const w = (w0 + (w1 - w0) * t) / 2;
+    const w = (w0 + (w1 - w0) * t) / 2 * (1 + .13 * Math.sin(t * L * .11 + w0) + .06 * Math.sin(t * L * .37));
     const l = p.clone().addScaledVector(n, w), r = p.clone().addScaledVector(n, -w);
     pos.push(l.x, .15, l.z, r.x, .15, r.z); uv.push(t * L / wm, 0, t * L / wm, 1); at.push(t, t);
     if (i < segs){ const k = i * 2; idx.push(k, k+1, k+2, k+1, k+3, k+2); }
@@ -256,22 +310,23 @@ function ribbon(curve, w0, w1, segs = 64){
 const rivers = [], riverPts = { atlanta:[], coast:[] };
 D.edges.forEach((e, i) => {
   const curve = riverCurve(e.from, e.to, 101 + i * 17);
-  const mesh = new THREE.Mesh(ribbon(curve, width(e.from), width(e.to)), waterMat(new THREE.Color(), new THREE.Color()));
+  const mesh = new THREE.Mesh(ribbon(curve, width(e.from), width(e.to), Math.max(80, Math.round(curve.getLength() * 1.6))), waterMat(new THREE.Color(), new THREE.Color()));
   mesh.renderOrder = 2; scene.add(mesh);
   rivers.push({ from:e.from, to:e.to, curve, mesh });
-  curve.getSpacedPoints(60).forEach(p => riverPts[S[e.from].region].push([p.x, p.z, (width(e.from) + width(e.to)) / 2]));
+  curve.getSpacedPoints(Math.max(60, Math.round(curve.getLength() / 1.5))).forEach(p => riverPts[S[e.from].region].push([p.x, p.z, (width(e.from) + width(e.to)) / 2]));
 });
 S.forEach((st, s) => {
   if (D.edges.some(e => e.from === s || e.to === s)) return;
   const c = world(s), a = c.clone().add(new THREE.Vector3(-40, 0, -22)), b = c.clone().add(new THREE.Vector3(34, 0, 26));
-  const curve = new THREE.CatmullRomCurve3([a, c.clone().add(new THREE.Vector3(-14, 0, 4)), c, b], false, "centripetal");
-  const mesh = new THREE.Mesh(ribbon(curve, 2.5, 4.5), waterMat(new THREE.Color(), new THREE.Color()));
+  const c1 = meander(a, c, 900 + s * 7, .2), c2 = meander(c, b, 950 + s * 7, .2);
+  const curve = new THREE.CatmullRomCurve3(c1.points.concat(c2.points.slice(1)), false, "centripetal");
+  const mesh = new THREE.Mesh(ribbon(curve, 2.5, 4.5, 120), waterMat(new THREE.Color(), new THREE.Color()));
   mesh.renderOrder = 2; scene.add(mesh);
   rivers.push({ from:s, to:s, curve, mesh, stub:true });
-  curve.getSpacedPoints(60).forEach(p => riverPts[st.region].push([p.x, p.z, 3.5]));
+  curve.getSpacedPoints(80).forEach(p => riverPts[st.region].push([p.x, p.z, 3.5]));
 });
 const pools = S.map((st, s) => {
-  const r = width(s) * .5 + .3, m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(new THREE.Color(), new THREE.Color(), 0.4));
+  const r = width(s) * .5 + .3, m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(new THREE.Color(), new THREE.Color(), 0.4, 0));
   m.geometry.setAttribute("aT", new THREE.Float32BufferAttribute(new Array(m.geometry.attributes.position.count).fill(0), 1));
   m.rotation.x = -Math.PI / 2; m.position.copy(world(s)).setY(.17); m.renderOrder = 3; scene.add(m); return m;
 });
@@ -279,6 +334,10 @@ const pools = S.map((st, s) => {
 /* ============================================================ terrain dioramas */
 const terrains = [];
 const terrainGroup = new THREE.Group(); scene.add(terrainGroup);
+const TREE_GEO = new THREE.ConeGeometry(1.15, 3.6, 6, 1), TREE_MAT = new THREE.MeshStandardMaterial({ roughness:.9, flatShading:true });
+const STW = S.map((st, s) => world(s));
+const nearStation = (x, z) => STW.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity);
+const TREE_COLS = ["#1f5a3c", "#2a6a45", "#245f50", "#3b7246", "#1d4d3c"];
 // Each diorama is fitted to its own rivers and stations, with a margin, so no station sits on the
 // edge slope or off the board (the lone Ogeechee station lies far south of the Savannah estuary).
 const TERR = {};
@@ -296,7 +355,8 @@ function buildTerrain(region){
   const cell = 16, grid = new Map(), gk = (i, j) => i + "," + j;
   pts.forEach(p => { const k = gk(Math.floor(p[0] / cell), Math.floor(p[1] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(p); });
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
-  const pos = g.attributes.position, col = [], c = new THREE.Color();
+  const pos = g.attributes.position, col = [], c = new THREE.Color(), treeSpots = [];
+  const BANK = new THREE.Color("#7d7c5c"), RIPARIAN = new THREE.Color("#173f2e");
   // land ramp from the team palette: deep Secondary (#2D6861) in the valleys to a pale Secondary Container tint on the ridges
   const pal = [["#0a2421",0],["#123632",.12],["#1a4842",.3],["#2d6861",.55],["#4f8a80",.8],["#86b8ad",1]];
   const coastX = region === "coast" ? Math.max(...S.map((st, i) => i).filter(i => S[i].region === "coast").map(i => world(i).x)) + 22 : Infinity;
@@ -321,6 +381,13 @@ function buildTerrain(region){
     const f = (t - pal[k][1]) / (pal[k + 1][1] - pal[k][1]);
     c.set(pal[k][0]).lerp(new THREE.Color(pal[k + 1][0]), THREE.MathUtils.clamp(f, 0, 1));
     if (carve < .4 && hgt < 1.2) c.lerp(new THREE.Color("#0e3b37"), .55);
+    // river banks: a strip of wet sand and mud, then darker riparian woodland along the water
+    const bd = dmin - wv * .6;
+    if (bd > -1 && bd < 4.5) c.lerp(BANK, .55 * (1 - THREE.MathUtils.smoothstep(bd, 1.5, 4.5)));
+    else if (bd >= 4.5 && bd < 20) c.lerp(RIPARIAN, .45 * (1 - THREE.MathUtils.smoothstep(bd, 10, 20)));
+    const tree = (bd > 5 && bd < 22 && edge < .8 && hgt > .5 && hash(x * 3.1, z * 1.7) < (bd < 13 ? .16 : .05)) ||
+      (bd > 22 && edge < .8 && hgt > 3 && hash(x * 1.3, z * 2.9) < .012);
+    if (tree && nearStation(x, z) > 11) treeSpots.push([x, hgt, z]);   // keep the gauges and their labels in the open
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -336,9 +403,23 @@ function buildTerrain(region){
   rimL.position.copy(base.position); scene.add(rimL);
   let sea = null;
   if (region === "coast"){
-    sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), waterMat(new THREE.Color("#006a62"), new THREE.Color("#006a62"), .25));
+    sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), waterMat(new THREE.Color("#0b5e57"), new THREE.Color("#0b5e57"), .25, 0));
     sea.geometry.setAttribute("aT", new THREE.Float32BufferAttribute([0,0,0,0], 1));
     sea.rotation.x = -Math.PI / 2; sea.position.copy(off).setY(-.6); sea.renderOrder = 1; scene.add(sea);
+  }
+  // trees: small instanced conifers and broadleaf crowns, mostly along the rivers (they flatten with the 2D map)
+  if (treeSpots.length){
+    const tr = rand(region === "coast" ? 77 : 33), n = treeSpots.length;
+    const crown = new THREE.InstancedMesh(TREE_GEO, TREE_MAT, n);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), tc = new THREE.Color();
+    treeSpots.forEach(([x, y, z], i) => {
+      const k = .45 + tr() * .55;
+      ps.set(x + (tr() - .5) * 1.5, y + 1.6 * k, z + (tr() - .5) * 1.5); sc.set(k, k * (.9 + tr() * .6), k);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tr() * 6.28);
+      crown.setMatrixAt(i, m4.compose(ps, q, sc));
+      crown.setColorAt(i, tc.set(TREE_COLS[Math.floor(tr() * TREE_COLS.length)]).multiplyScalar(.8 + tr() * .35));
+    });
+    crown.castShadow = true; crown.receiveShadow = true; terrainGroup.add(crown);
   }
   terrains.push({ region, mesh, mat, base, rimL, sea });
 }
@@ -382,13 +463,13 @@ const regionLabs = ["atlanta", "coast"].map(r => {
 
 /* ============================================================ flow particles on the schematic rivers */
 const flow = [];
-rivers.forEach((r, ri) => { const n = r.stub ? 14 : 26; for (let i = 0; i < n; i++) flow.push({ ri, t:Math.random(), sp:.035 + Math.random() * .045, o:(Math.random() - .5) * .7 }); });
+rivers.forEach((r, ri) => { const n = Math.round((r.stub ? 10 : 6) + r.curve.getLength() / 9); for (let i = 0; i < n; i++) flow.push({ ri, t:Math.random(), sp:.035 + Math.random() * .045, o:(Math.random() - .5) * .7 }); });
 const fpos = new Float32Array(flow.length * 3), fgeo = new THREE.BufferGeometry();
 fgeo.setAttribute("position", new THREE.BufferAttribute(fpos, 3));
 const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
   const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.35, "rgba(190,250,255,.75)"); gr.addColorStop(1, "rgba(120,220,255,0)");
   x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const fmat = new THREE.PointsMaterial({ size:1.7, map:dotTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, color:0xd6fff8 });
+const fmat = new THREE.PointsMaterial({ size:.95, map:dotTex, transparent:true, opacity:.35, depthWrite:false, blending:THREE.AdditiveBlending, color:0xd6fff8 });
 const particles = new THREE.Points(fgeo, fmat); particles.renderOrder = 4; scene.add(particles);
 function stepParticles(dt){
   flow.forEach((f, i) => {
@@ -474,7 +555,9 @@ function placeAt(el, p, show){
   if (!show){ el.style.opacity = 0; return; }
   v3.copy(p).project(camera);
   if (!(v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05)){ el.style.opacity = 0; return; }
-  el.style.opacity = 1; el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; el.style.top = (1 - v3.y) / 2 * innerHeight + "px";
+  const y = (1 - v3.y) / 2 * innerHeight;
+  if (y < 170){ el.style.opacity = 0; return; }   // keep clear of the view-mode bar at the top
+  el.style.opacity = 1; el.style.left = (v3.x + 1) / 2 * innerWidth + "px"; el.style.top = y + "px";
 }
 function placeLabels(){
   if (state.view !== "network") return;
@@ -515,7 +598,8 @@ function regionCenter(region){
   const c = new THREE.Vector3(); list.forEach(s => c.add(world(s))); return c.multiplyScalar(1 / list.length);
 }
 function regionView(region, dur = 1.2){
-  const c = state.basin ? regionCenter(region) : TERR[region].center.clone(), k = state.basin ? 1 : TERR[region].size / 250;
+  // look at the stations' centre (where the rivers are), from a distance that fits the whole board
+  const c = regionCenter(region), k = state.basin ? 1 : TERR[region].size / 250 * .88;
   if (mode === "map") flyTo(c.clone().add(new THREE.Vector3(0, 300 * k, .1)), c.clone(), dur);
   else flyTo(c.clone().add(new THREE.Vector3(-20, 128, 158).multiplyScalar(k)), c.clone().add(new THREE.Vector3(0, 0, 6)), dur);
 }
@@ -628,6 +712,7 @@ function frame(){
   dimK += (dimTarget - dimK) * Math.min(1, dt * 4);
   waterUniforms.uDim.value = dimK;
   terrains.forEach(tr => tr.mat.color.setScalar(.25 + .75 * dimK));
+  TREE_MAT.color.setScalar(.25 + .75 * dimK);
   basinAreas.forEach(a => {
     const on = mode === "map" ? (state.basin && state.basin !== a.b ? .25 : 1) : 0;
     a.k += (on - a.k) * Math.min(1, dt * 5);
@@ -687,6 +772,12 @@ RI.scene = {
   setShift(f){ shiftTarget = innerWidth > 1100 ? f : 0; },
   pulseAt(s){ waterUniforms.uPulseC.value.copy(stations[s].g.position); waterUniforms.uPulse.value = 0; },
   get mode(){ return mode; },
+  // map controls: zoom towards / away from the point the camera looks at, and back to the whole region
+  zoom(f){
+    const off = camera.position.clone().sub(controls.target), d = THREE.MathUtils.clamp(off.length() * f, controls.minDistance, controls.maxDistance);
+    flyTo(controls.target.clone().add(off.setLength(d)), controls.target.clone(), .35);
+  },
+  resetView(){ regionView(state.region); },
 };
 RI.on("change", why => { if (why.includes("origin") || why.includes("model") || why.includes("station") || why.includes("mode") || why.includes("h")) refresh(); });
 refresh();
